@@ -65,6 +65,7 @@
   .veredicto-global span{font-size:.85rem;color:var(--tinta)}
   .vg-ok{background:var(--verde-suave);border-color:var(--verde)} .vg-ok .circulo{background:var(--verde)} .vg-ok strong{color:var(--verde)}
   .vg-mal{background:var(--rojo-suave);border-color:var(--rojo)} .vg-mal .circulo{background:var(--rojo)} .vg-mal strong{color:var(--rojo)}
+  .vg-gris{background:var(--gris-suave);border-color:var(--gris)} .vg-gris .circulo{background:var(--gris)} .vg-gris strong{color:var(--gris)}
   .vg-neutro{background:var(--ambar-suave);border-color:var(--ambar)} .vg-neutro .circulo{background:var(--ambar)} .vg-neutro strong{color:var(--ambar)}
 
   /* ====== Cara a cara de remitentes ====== */
@@ -280,9 +281,17 @@ function pertenece(host, base){
   const h = host.toLowerCase().replace(/\.$/,"");
   return h === base || h.endsWith("." + base);
 }
-/* Nombre de host con dominio (descarta "by 2002:a05:…" o IPs sueltas) */
+/* ¿Es un nombre de host con dominio? Las TRES condiciones son necesarias
+   (tests/analizador.test.js las prueba una a una):
+   1. Solo letras, dígitos, guiones y puntos  → descarta todo IPv6 ("2002:a05:…",
+      "[2001:db8::1]", "::ffff:1.2.3.4"), porque llevan ":" o corchetes.
+   2. Al menos un punto                       → descarta nombres sueltos ("localhost").
+   3. La última etiqueta contiene una letra   → descarta IPv4 ("209.85.128.52").
+   Un punto final ("mx.google.com.") se admite. */
 function esNombreHost(h){
-  return !!h && /^[a-z0-9-]+(\.[a-z0-9-]+)+\.?$/i.test(h) && /[a-z]/i.test(h.replace(/\.$/,"").split(".").pop());
+  return !!h &&
+    /^[a-z0-9-]+(\.[a-z0-9-]+)+\.?$/i.test(h) &&                 // condiciones 1 y 2
+    /[a-z]/i.test(h.replace(/\.$/,"").split(".").pop());           // condición 3
 }
 
 /* =====================================================================
@@ -291,13 +300,19 @@ function esNombreHost(h){
    tu proveedor al entregarte el correo. Todo lo de debajo pudo venir
    escrito ya por el remitente. La zona es el bloque CONTINUO desde arriba:
    - ancla: el primer salto cuyo "by" es un nombre de host (Gmail empieza
-     con saltos internos "by 2002:…" sin nombre; esos van dentro);
+     con saltos internos "by 2002:…" sin nombre; esos van dentro). Qué es
+     "nombre de host" lo fija esNombreHost(), más abajo;
+   - si un salto de arriba no tiene "by", no hay ancla fiable: zona vacía y
+     todo se trata como declarado (nunca "el siguiente que aparezca");
    - se corta en el primer salto cuyo "by" no pertenece al dominio del ancla.
    Un salto falso más abajo nunca entra, aunque diga "by mx.google.com".
    ===================================================================== */
 function zonaDeConfianza(received){
   let i = 0;
-  while (i < received.length && !esNombreHost(received[i].por)) i++;
+  while (i < received.length && !esNombreHost(received[i].por)){
+    if (!received[i].por) return {dominio: null, n: 0};
+    i++;
+  }
   if (i === received.length) return {dominio: null, n: 0};
   const dominio = registrable(received[i].por);
   let n = i + 1;
@@ -306,10 +321,23 @@ function zonaDeConfianza(received){
 }
 
 /* Servicios de alias/reenvío conocidos: reescriben remitentes LEGÍTIMAMENTE.
-   Dominios COMPLETOS: se comparan con pertenece(), no con "contiene". */
-const REENVIADORES = ["simplelogin.co","simplelogin.com","slmail.me","aleeas.com","passinbox.com",
-  "passmail.net","passmail.com","addy.io","anonaddy.com","anonaddy.me","mozmail.com",
-  "relay.firefox.com","duck.com","privaterelay.appleid.com","forwardemail.net"];
+   Dominios COMPLETOS: se comparan con pertenece(), no con "contiene".
+   Cada entrada es un ancla de confianza, así que solo entran las que tienen
+   fuente. Lo confirmado es que el servicio usa ese dominio para sus alias;
+   con qué dominio FIRMA DKIM al reenviar solo está comprobado donde se indica. */
+const REENVIADORES = [
+  "simplelogin.co",            // SimpleLogin: servidores y sellador ARC (arc.chain) en el EJEMPLO real de abajo
+  "passinbox.com",             // SimpleLogin/Proton: firma DKIM (header.d) en el EJEMPLO real de abajo
+  "passmail.net",              // Proton Pass: alias de ejemplo en proton.me/blog/benefits-of-email-aliases
+  "anonaddy.com","anonaddy.me",// addy.io: dominios de alias anunciados en addy.io
+  "mozmail.com",               // Firefox Relay: alias "@mozmail.com" (addons.mozilla.org, private-relay)
+  "duck.com",                  // DuckDuckGo Email Protection: direcciones @duck.com (duckduckgo.com/duckduckgo-help-pages)
+  "privaterelay.appleid.com",  // Apple, Sign in with Apple (support.apple.com/105078)
+  "private.icloud.com"         // Apple, dominio nuevo unificado (developer.apple.com/news/?id=sus6t6ab)
+];
+/* SIN CONFIRMAR (desactivados hasta tener fuente): slmail.me, aleeas.com, simplelogin.com,
+   passmail.com, addy.io, relay.firefox.com (es la web, no un dominio de correo),
+   forwardemail.net. NO añadir icloud.com: también es un buzón normal. */
 function dominioReenviador(host){
   return REENVIADORES.find(r => pertenece(host, r)) || null;
 }
@@ -479,7 +507,11 @@ function analizar(){
   /* Veredicto global: DMARC manda */
   const vg = $("veredictoGlobal");
   let vgClase, vgIcono, vgTitulo, vgTexto;
-  if (estados.dmarc==="pass"){
+  if (!auth.length){
+    // Sin ninguna AR atribuible a tu proveedor no hay veredicto: gris, nunca deducido.
+    vgClase="vg-gris"; vgIcono="?"; vgTitulo="No se pudo confirmar el veredicto de tu proveedor";
+    vgTexto="No hay ningún resultado de autenticación que se pueda atribuir a tu proveedor. Esta app no puede decir si el remitente es quien dice ser, y no debes deducirlo de ninguna otra parte de las cabeceras.";
+  } else if (estados.dmarc==="pass"){
     vgClase="vg-ok"; vgIcono="✓"; vgTitulo="Remitente autenticado";
     vgTexto="Tu proveedor verificó que el dominio del remitente respalda este correo. Ojo: autenticado significa que ES quien dice ser, no que sea buena gente — un estafador puede enviar desde su propio dominio bien configurado.";
   } else if (estados.dmarc && estados.dmarc!=="pass" || estados.spf==="fail" || estados.dkim==="fail"){
@@ -587,6 +619,7 @@ function analizar(){
   if (estados.spf==="fail") bandera("rojo","✕","SPF falló: el servidor que envió el correo no tiene permiso del dominio del sobre.");
   if (estados.dkim==="fail") bandera("rojo","✕","DKIM falló: la firma no valida — el mensaje se alteró o la firma es falsa.");
   if (estados.dmarc && estados.dmarc!=="pass") bandera("rojo","✕","DMARC no pasó: el dominio visible del From no respalda este correo.");
+  if (received.length && !zona.dominio) bandera("ambar","!","No se pudo identificar a tu proveedor: el <code>Received</code> de arriba no dice qué servidor recibió el correo. Sin ese ancla, ningún dato de las cabeceras se puede dar por verificado.");
   if (!auth.length) bandera("ambar","!","No hay cabecera <code>Authentication-Results</code> de tu proveedor"+(zona.dominio?" (<code>"+escaparHTML(zona.dominio)+"</code>)":"")+": no dejó veredicto, o las cabeceras están incompletas. Sin ella, esta app no puede evaluar la autenticación.");
   const sinTLS = received.some(r=>!r.tls);
   if (sinTLS) bandera("ambar","!","Algún salto viajó sin cifrado TLS: el contenido pudo leerse en tránsito. Común en servidores antiguos; no implica fraude por sí solo.");

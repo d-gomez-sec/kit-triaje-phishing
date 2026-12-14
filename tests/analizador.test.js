@@ -81,6 +81,64 @@ test("un salto falso 'by mx.google.com' DEBAJO del de otro dominio tampoco entra
   assert.deepEqual(enZona.sort(), ["2002:a05:6000:1:b0:1", "mx.google.com"]);
 });
 
+test("un 'by' IPv4 arriba no es ancla: se salta y el proveedor sigue siendo el de mx.google.com", () => {
+  const app = cargar("analizador-cabeceras.html");
+  const rec = app.parsearReceived([
+    "from x by 10.1.2.3 with SMTP id a; Mon, 14 Dec 2026 10:00:03 +0000",
+    "from evil (evil [203.0.113.9]) by mx.google.com with ESMTPS id b; Mon, 14 Dec 2026 10:00:01 +0000",
+    "from y by phish.example; Mon, 14 Dec 2026 10:00:00 +0000"]);
+  const z = app.zonaDeConfianza(rec);
+  assert.equal(z.dominio, "google.com");
+  assert.equal(z.n, 2);
+});
+test("un salto de arriba sin 'by': sin ancla, zona vacía (nunca el siguiente)", () => {
+  const app = cargar("analizador-cabeceras.html");
+  const rec = app.parsearReceived([
+    "from algo-interno; Mon, 14 Dec 2026 10:00:03 +0000",
+    "from x (x [203.0.113.9]) by mx.evil.example; Mon, 14 Dec 2026 10:00:01 +0000"]);
+  assert.equal(app.zonaDeConfianza(rec).dominio, null);
+  const r = analizar(con().replace(/^Received: by 2002[^\n]*/, "Received: from algo-interno; Mon, 14 Dec 2026 10:00:02 +0000"));
+  assert.ok(r.saltos.every(s => !s.confianza));
+  assert.ok(r.banderas.some(b => b.includes("No se pudo identificar a tu proveedor")));
+});
+test("proveedor bajo .co.jp: un salto 'by phish.co.jp' no entra en la zona", () => {
+  const app = cargar("analizador-cabeceras.html");
+  const rec = app.parsearReceived([
+    "from x (x [203.0.113.9]) by mx.provider.co.jp; Mon, 14 Dec 2026 10:00:02 +0000",
+    "from y (y [203.0.113.8]) by phish.co.jp; Mon, 14 Dec 2026 10:00:01 +0000"]);
+  assert.deepEqual({...app.zonaDeConfianza(rec)}, { dominio: "provider.co.jp", n: 1 });
+});
+test("LÍMITE CONOCIDO: si tu proveedor no escribe AR, una inyectada con su nombre se toma por suya",
+  { todo: "no se puede distinguir solo con las cabeceras" }, () => {
+  const sinAR = BASE.filter(l => !l.startsWith("Authentication-Results")).concat(
+    "Authentication-Results: mx.google.com; dmarc=pass header.from=paypal.com").join("\n");
+  assert.notEqual(analizar(sinAR).veredicto, "veredicto-global vg-ok");
+});
+
+test("esNombreHost: tabla de casos (cada condición tiene al menos un caso que solo ella descarta)", () => {
+  const { esNombreHost } = cargar("analizador-cabeceras.html");
+  const casos = {
+    "mx.google.com": true, "mx.google.com.": true, "mail-wr1-f52.google.com": true,
+    "2002:a05:7300:5c11:b0:13a:1": false,   // IPv6 sin puntos y con letras → condición 1
+    "[2001:db8::1]": false,                 // IPv6 entre corchetes        → condición 1
+    "::ffff:1.2.3.4": false,                // IPv4 mapeada en IPv6        → condición 1
+    "localhost": false,                     // sin punto                   → condición 2
+    "209.85.128.52": false,                 // IPv4                        → condición 3
+    "": false, null: false,
+  };
+  for (const [h, esperado] of Object.entries(casos))
+    assert.equal(esNombreHost(h === "null" ? null : h), esperado, h);
+});
+
+test("sin ninguna AR de tu proveedor: veredicto gris, semáforos 'no presente'", () => {
+  const app = cargar("analizador-cabeceras.html");
+  app.ids.entrada = { value: BASE.filter(l => !l.startsWith("Authentication-Results")).join("\n") };
+  app.analizar();
+  assert.equal(app.ids.veredictoGlobal.className, "veredicto-global vg-gris");
+  assert.match(app.ids.veredictoGlobal.innerHTML, /No se pudo confirmar el veredicto de tu proveedor/);
+  assert.ok(app.ids.semaforos.hijos.every(h => h.className === "luz na"));
+});
+
 // Cabeceras con la forma real de Gmail: saltos internos "by 2002:…" arriba,
 // la AR de Google DEBAJO de su Received, y el mensaje del atacante después.
 const GMAIL = [
