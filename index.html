@@ -2025,19 +2025,32 @@ function analizar(){
   senalesDiv.innerHTML=""; rejilla.innerHTML="";
   $("avisoCopiado").style.display="none";
 
-  let t = entradaRaw.trim();
+  /* El navegador quita tabuladores y saltos de línea de CUALQUIER parte de
+     una URL, y espacios y caracteres de control del principio: para él,
+     "java⇥script:" es javascript:. Se normaliza igual antes de mirar el esquema. */
+  let t = entradaRaw.replace(/[\t\n\r]/g, "").replace(/^[\u0000-\u0020]+/, "").trim();
   if (!t){ mostrarError("No has pegado nada."); return; }
+
+  /* Esquemas que no son una web: se tratan ANTES de construir la URL.
+     (Antes, "javascript:alert(1)" se convertía en "http://javascript:alert(1)",
+     fallaba al interpretarse y salía un error genérico; "file:" salía LIMPIO.) */
+  const esquema = ((t.match(/^([a-zA-Z][a-zA-Z0-9+.\-]*):/) || [])[1] || "").toLowerCase();
+  const infoEsquema = ESQUEMAS_NO_WEB[esquema];
+  if (infoEsquema){
+    const info = esquema === "data" && /^data:\s*text\/html/i.test(t) ? DATA_HTML : infoEsquema;
+    mostrarEsquema(info);
+    return;
+  }
+
   if (!/^[a-zA-Z][a-zA-Z0-9+.\-]*:\/\//.test(t)) t = "http://" + t;
   let url;
   try { url = new URL(t); } catch(e){ mostrarError("No se pudo interpretar la URL. Revisa el formato."); return; }
 
-  /* Esquemas directamente peligrosos */
-  if (url.protocol==="javascript:" || url.protocol==="data:"){
-    mostrarError("Esquema <b>"+url.protocol+"</b>: ejecuta código o incrusta contenido directamente. Nunca abras enlaces así.");
-    return;
-  }
-
-  const hostRaw = url.hostname;
+  /* Un punto final ("paypal.com.") es el nombre completo (FQDN) del MISMO
+     dominio: se quita para que el análisis sea idéntico al de "paypal.com".
+     Sin esto, la última etiqueta quedaba vacía y todo se desplazaba una
+     posición ("paypal" pasaba por subdominio de "com."). */
+  const hostRaw = url.hostname.replace(/\.$/, "");
   const teniaPunycode = /(^|\.)xn--/i.test(hostRaw);
   const host = dominioAUnicode(hostRaw);
   const partes = partirDominio(host);
@@ -2129,7 +2142,7 @@ function analizar(){
   }
 
   /* ---- C. Typosquatting Damerau-Levenshtein + tecla vecina ---- */
-  if (!marcaSuplantada && partes.principal.length >= 4 && !esAcortador){
+  if (!marcaSuplantada && partes.principal.length >= 4){
     const p = esqPrincipal;
     let mejor = null;
     for (const marca of MARCAS){
@@ -2161,7 +2174,7 @@ function analizar(){
   }
 
   /* ---- D. Combosquatting (ahora también sin guion para marcas cortas) ---- */
-  if (!marcaSuplantada && !esAcortador){
+  if (!marcaSuplantada){
     const pl = partes.principal.toLowerCase();
     for (const marca of MARCAS){
       if (pl === marca) break;
@@ -2249,7 +2262,11 @@ function analizar(){
 
   /* ---- G. TLD ---- */
   const tldSolo = partes.tld.split(".").pop().toLowerCase();
-  if (TLD_EXTENSION.has(tldSolo)){
+  /* Un acortador conocido no se elige por su TLD: la señal de TLD no aplica
+     (acortar.link salía con "TLD de alto abuso"). Es lo único que suprime. */
+  if (esAcortador){
+    /* sin señal de TLD */
+  } else if (TLD_EXTENSION.has(tldSolo)){
     senal(20,"El TLD <code>."+tldSolo+"</code> coincide con una extensión de archivo: <code>"+escaparHTML(partes.efectivo)+"</code> parece un fichero pero es un dominio.");
   } else if (TLD_RIESGO.has(tldSolo)){
     senal(15,"TLD de alto abuso: <code>."+tldSolo+"</code>, dominio barato/gratuito frecuente en phishing.","s-media");
@@ -2274,6 +2291,38 @@ function analizar(){
   const guiones = (partes.efectivo.match(/-/g)||[]).length;
   if (guiones >= 3) senal(10,guiones+" guiones en el dominio: patrón de dominios generados para campañas.","s-media");
   if (partes.subdominios.length >= 3) senal(10,partes.subdominios.length+" niveles de subdominio para esconder el dominio real.","s-media");
+
+  /* ---- H2. Imitaciones de acortadores (#13, #14) ----
+     Los acortadores no están en el catálogo de marcas, así que nada los
+     comparaba: bit1y.com, bitiy.com o bit.ly.evil.com salían LIMPIOS.
+     (Quitar el guardián !esAcortador de typosquat/combosquat no cambiaba
+     nada: solo afecta a los acortadores de la lista, que no rozan ninguna
+     marca. tests/detector.test.js lo fija para toda la lista.) */
+  if (!esAcortador){
+    // a) En posición de subdominio, por ETIQUETAS: bit.ly.evil.com y cutt.ly-seguro.com
+    //    sí; bitly.evil.com no (ahí "bitly" es una etiqueta, no el dominio bit.ly).
+    const etq = host.toLowerCase().split(".");
+    const enSub = [...ACORTADORES].find(a => {
+      const ea = a.split(".");
+      return etq.length > ea.length && ea.every((l, i) =>
+        i < ea.length - 1 ? etq[i] === l : (etq[i] === l || etq[i].startsWith(l + "-")));
+    });
+    if (enSub){
+      senal(40, "Aparenta ser el acortador <code>"+enSub+"</code>, pero el dominio real es <code>"+escaparHTML(partes.efectivo)+"</code>: el texto del acortador está puesto delante para engañar a la vista.");
+    } else {
+      // b) En el NOMBRE, solo por sustitución visual: 1→l, 0→o (esqueleto) e i↔l
+      //    (una I mayúscula llega aquí como i). Sin distancia de edición:
+      //    "billy.com" no imita a bit.ly.
+      const visual = x => esqueleto(x).replace(/i/g, "l");
+      const pl = partes.principal.toLowerCase();
+      const imitado = [...ACORTADORES].find(a => {
+        const ea = a.split(".");
+        const nombre = ea[0].length >= 5 ? ea[0] : ea.join("");
+        return nombre.length >= 5 && pl !== nombre && visual(pl) === visual(nombre);
+      });
+      if (imitado) senal(40, "Imita al acortador <code>"+imitado+"</code>: <code>"+escaparHTML(partes.principal)+"</code> se lee igual pero cambia letras parecidas. El servicio real es <code>"+imitado+"</code>.");
+    }
+  }
 
   /* ---- I. Acortador ---- */
   if (esAcortador){
@@ -2363,6 +2412,31 @@ function analizar(){
       : ["Sin señales de riesgo detectadas."])
   ].join("\n");
   $("btnCopiar").style.display="inline-block";
+}
+
+/* Esquemas que no apuntan a una web que se pueda analizar.
+   "peligro" (rojo): ejecutan código o traen la página dentro del enlace.
+   "aviso" (ámbar): no verificables desde aquí. */
+const ESQUEMAS_NO_WEB = {
+  javascript: {clase:"peligro", titulo:"Enlace javascript: ejecuta código",
+    texto:"No es una dirección: es código que tu navegador ejecuta al pulsarlo, dentro de la página en la que estés. Nunca lo abras ni lo pegues en la barra de direcciones."},
+  data: {clase:"peligro", titulo:"Enlace data: el contenido va dentro del enlace",
+    texto:"No viene de ningún servidor: el propio enlace contiene el archivo o la página. No hay dominio que comprobar. No lo abras."},
+  vbscript: {clase:"aviso", titulo:"Enlace vbscript: código de Internet Explorer",
+    texto:"Es un esquema heredado de Internet Explorer que ejecuta código VBScript. Los navegadores actuales no lo ejecutan, pero quien lo envía pretendía ejecutar algo en tu equipo: trátalo como sospechoso."},
+  file: {clase:"aviso", titulo:"Enlace file: no verificable desde aquí",
+    texto:"Apunta a un archivo de tu propio equipo o de otro de la red, no a una web: no hay dominio que analizar. Si apunta a otro equipo (<code>file://servidor/…</code>), abrirlo puede hacer que Windows se conecte a él. No lo abras si no sabes qué es."},
+  blob: {clase:"aviso", titulo:"Enlace blob: no verificable desde aquí",
+    texto:"Es contenido que generó otra página y que solo existe mientras esa página sigue abierta. Fuera de ella no apunta a nada que se pueda comprobar desde aquí."}
+};
+/* data:text/html tiene texto propio: es una página web ENTERA metida en el enlace */
+const DATA_HTML = {clase:"peligro", titulo:"Enlace data:text/html: una página entera dentro del enlace",
+  texto:"El enlace contiene una página web completa, con sus scripts, que se ejecutan con un origen propio y vacío: no hay ningún dominio detrás que comprobar. Es exactamente el formato de un formulario falso. Chrome, Edge y Firefox impiden que un enlace o una página te lleven a ella, pero se abre si la pegas tú en la barra de direcciones: por eso estos fraudes te piden copiar y pegar. No lo hagas."};
+function mostrarEsquema(info){
+  mostrarError(info.texto);   // oculta medidor y desglose
+  const v = document.getElementById("veredicto");
+  v.className = "veredicto " + info.clase;
+  v.innerHTML = "<strong>" + info.titulo + "</strong><span>" + info.texto + "</span>";
 }
 
 function mostrarError(msg){
