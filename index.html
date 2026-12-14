@@ -876,11 +876,26 @@ function dominioDe(addr){
   const i = addr.lastIndexOf("@");
   return i===-1 ? null : addr.slice(i+1).toLowerCase();
 }
-/* Dominio registrable: las 2 últimas etiquetas (suficiente aquí) */
+/* Dominio registrable: 2 últimas etiquetas, o 3 bajo un sufijo de dos niveles (co.uk, com.es...).
+   MISMA LISTA en detector-homografos-v4.html (tests/sufijos.test.js lo comprueba). */
+const SUFIJOS_DOBLES = new Set([
+  "co.uk","org.uk","gov.uk","ac.uk","me.uk","ltd.uk","plc.uk","net.uk","nhs.uk","police.uk",
+  "com.es","nom.es","org.es","gob.es","edu.es",
+  "com.au","net.au","org.au","edu.au","gov.au",
+  "com.br","net.br","org.br","gov.br","edu.br",
+  "com.mx","org.mx","gob.mx","edu.mx","net.mx",
+  "com.ar","org.ar","gob.ar","net.ar","com.co","gov.co","com.pe","gob.pe",
+  "com.ve","com.ec","com.uy","com.py","com.bo","com.gt","com.do","com.pa",
+  "co.jp","ne.jp","or.jp","ac.jp","go.jp","co.kr","or.kr","co.in","net.in","org.in","gov.in",
+  "co.nz","net.nz","org.nz","govt.nz","co.za","org.za","gov.za","com.cn","net.cn","org.cn","gov.cn",
+  "com.hk","com.sg","com.tw","com.my","co.id","co.th","com.ph","com.vn","com.pk","com.sa","com.eg",
+  "co.il","org.il","com.tr","gov.tr","com.ua","com.ru","co.at","or.at","com.pl","com.pt","com.de","co.it"
+]);
 function registrable(dom){
   if (!dom) return null;
-  const et = dom.split(".");
-  return et.length<=2 ? dom : et.slice(-2).join(".");
+  const et = dom.toLowerCase().replace(/\.$/,"").split(".");
+  const n = SUFIJOS_DOBLES.has(et.slice(-2).join(".")) ? 3 : 2;
+  return et.length<=n ? et.join(".") : et.slice(-n).join(".");
 }
 
 /* Servicios de alias/reenvío conocidos: reescriben remitentes LEGÍTIMAMENTE */
@@ -1207,10 +1222,26 @@ function infoCodigo(c){
 function dominioDeURL(u){
   try { return new URL(u).hostname.toLowerCase().replace(/^www\./,""); } catch(e){ return null; }
 }
+/* Dominio registrable: 2 últimas etiquetas, o 3 bajo un sufijo de dos niveles (co.uk, com.es...).
+   MISMA LISTA en detector-homografos-v4.html (tests/sufijos.test.js lo comprueba). */
+const SUFIJOS_DOBLES = new Set([
+  "co.uk","org.uk","gov.uk","ac.uk","me.uk","ltd.uk","plc.uk","net.uk","nhs.uk","police.uk",
+  "com.es","nom.es","org.es","gob.es","edu.es",
+  "com.au","net.au","org.au","edu.au","gov.au",
+  "com.br","net.br","org.br","gov.br","edu.br",
+  "com.mx","org.mx","gob.mx","edu.mx","net.mx",
+  "com.ar","org.ar","gob.ar","net.ar","com.co","gov.co","com.pe","gob.pe",
+  "com.ve","com.ec","com.uy","com.py","com.bo","com.gt","com.do","com.pa",
+  "co.jp","ne.jp","or.jp","ac.jp","go.jp","co.kr","or.kr","co.in","net.in","org.in","gov.in",
+  "co.nz","net.nz","org.nz","govt.nz","co.za","org.za","gov.za","com.cn","net.cn","org.cn","gov.cn",
+  "com.hk","com.sg","com.tw","com.my","co.id","co.th","com.ph","com.vn","com.pk","com.sa","com.eg",
+  "co.il","org.il","com.tr","gov.tr","com.ua","com.ru","co.at","or.at","com.pl","com.pt","com.de","co.it"
+]);
 function registrable(dom){
   if (!dom) return null;
-  const et = dom.split(".");
-  return et.length<=2 ? dom : et.slice(-2).join(".");
+  const et = dom.toLowerCase().replace(/\.$/,"").split(".");
+  const n = SUFIJOS_DOBLES.has(et.slice(-2).join(".")) ? 3 : 2;
+  return et.length<=n ? et.join(".") : et.slice(-n).join(".");
 }
 function escaparHTML(s){
   return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1596,11 +1627,20 @@ function unicaSustitucion(a, b){
 /* =====================================================================
    5. TLDs Y SUFIJOS
    ===================================================================== */
+/* MISMA LISTA en analizador-cabeceras.html y expansor-acortados.html (tests/sufijos.test.js lo comprueba).
+   Subconjunto de la Public Suffix List: los sufijos de dos niveles más comunes. */
 const SUFIJOS_DOBLES = new Set([
-  "co.uk","org.uk","gov.uk","ac.uk","me.uk",
-  "com.au","net.au","org.au","com.br","com.mx","com.ar","com.co","com.pe",
-  "com.cl","com.ve","com.ec","co.jp","co.in","co.nz","co.za","com.cn",
-  "com.tr","com.ru","gob.es","gob.mx","gob.ar","edu.es"
+  "co.uk","org.uk","gov.uk","ac.uk","me.uk","ltd.uk","plc.uk","net.uk","nhs.uk","police.uk",
+  "com.es","nom.es","org.es","gob.es","edu.es",
+  "com.au","net.au","org.au","edu.au","gov.au",
+  "com.br","net.br","org.br","gov.br","edu.br",
+  "com.mx","org.mx","gob.mx","edu.mx","net.mx",
+  "com.ar","org.ar","gob.ar","net.ar","com.co","gov.co","com.pe","gob.pe",
+  "com.ve","com.ec","com.uy","com.py","com.bo","com.gt","com.do","com.pa",
+  "co.jp","ne.jp","or.jp","ac.jp","go.jp","co.kr","or.kr","co.in","net.in","org.in","gov.in",
+  "co.nz","net.nz","org.nz","govt.nz","co.za","org.za","gov.za","com.cn","net.cn","org.cn","gov.cn",
+  "com.hk","com.sg","com.tw","com.my","co.id","co.th","com.ph","com.vn","com.pk","com.sa","com.eg",
+  "co.il","org.il","com.tr","gov.tr","com.ua","com.ru","co.at","or.at","com.pl","com.pt","com.de","co.it"
 ]);
 const TLD_RIESGO = new Set([
   "tk","ml","ga","cf","gq","xyz","top","click","link","icu","cam","rest",
