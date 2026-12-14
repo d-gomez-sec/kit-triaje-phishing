@@ -267,7 +267,7 @@ const EXT_FAMILIA = {
   lnk:["lnk"], "class":["macho"],
 };
 /* Extensiones de texto plano: es normal que NO tengan firma */
-const EXT_TEXTO = new Set(["txt","csv","html","htm","json","xml","svg","md","log","css","js","ini","yml","yaml",
+const EXT_TEXTO = new Set(["txt","csv","html","htm","xhtml","shtml","mht","mhtml","json","xml","svg","md","log","css","js","ini","yml","yaml",
                            "bat","cmd","vbs","vbe","jse","wsf","ps1","hta","au3","sh","py","reg"]);
 
 /* Extensiones que ejecutan código. Un archivo con estas es peligroso POR SÍ MISMO,
@@ -297,7 +297,11 @@ const EXT_CONTENIDO_ACTIVO = {
   pptx:"Puede incluir enlaces y objetos incrustados que conecten con el exterior.",
   svg:"Un SVG es XML y admite scripts dentro. Trátalo como código, no como una imagen inerte.",
   htm:"Las páginas guardadas se usan como formularios de phishing locales.",
-  html:"Las páginas guardadas se usan como formularios de phishing locales."
+  html:"Las páginas guardadas se usan como formularios de phishing locales.",
+  xhtml:"Es una página web: se usa igual que un .html como formulario de phishing local.",
+  shtml:"Es una página web: se usa igual que un .html como formulario de phishing local.",
+  mht:"Un .mht empaqueta una página web COMPLETA (texto, imágenes y estilos) en un solo archivo: un formulario de acceso falso se ve entero sin cargar nada de fuera. Por eso es mejor contenedor de phishing que un .html suelto. En Windows lo abre Microsoft Edge, que lo muestra como una página web, por sí mismo o en modo Internet Explorer.",
+  mhtml:"Un .mhtml empaqueta una página web COMPLETA (texto, imágenes y estilos) en un solo archivo: un formulario de acceso falso se ve entero sin cargar nada de fuera. Por eso es mejor contenedor de phishing que un .html suelto. En Windows lo abre Microsoft Edge, que lo muestra como una página web, por sí mismo o en modo Internet Explorer."
 };
 
 /* Extensiones que un documento o imagen normal NUNCA tendría como penúltima
@@ -499,6 +503,13 @@ function analizar(bytes, nombreArchivo, tam){
         titulo="Es un script: texto que se ejecuta";
         detalle="No tiene firma binaria porque es texto plano, pero un ."+ext+" es un "+ejecutablePorExt+
                 ". Un documento o una foto nunca tendrían esta extensión. Ábrelo con un editor de texto para leerlo, nunca con doble clic.";
+      } else if (EXT_CONTENIDO_ACTIVO[ext]){
+        // Texto, sí, pero texto que el navegador EJECUTA: páginas web y SVG.
+        // Es el adjunto típico para un formulario de phishing que se abre en local.
+        clase="v-neutro"; icono="!";
+        titulo = (ext==="mht" || ext==="mhtml") ? "Es una página web empaquetada: contenido activo" : "Es texto, pero es contenido activo";
+        detalle="No tiene firma porque es texto, y eso es coherente con un ."+ext+". Pero no es un documento inerte: "+
+                EXT_CONTENIDO_ACTIVO[ext]+" Si lo abres, nunca escribas una contraseña ni datos de pago en la página que muestre.";
       } else {
         clase="v-neutro"; icono="?"; titulo="Sin firma — probablemente texto plano";
         detalle="No hay magic bytes reconocibles. Es lo normal en archivos de texto (."+ (tieneExt?ext:"txt") +"), que no tienen firma. Coherente, sin señal de engaño.";
