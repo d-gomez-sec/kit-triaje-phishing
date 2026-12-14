@@ -78,6 +78,7 @@
   .franja{margin-top:.8rem;border-radius:10px;padding:.7rem 1rem;font-size:.88rem;font-weight:600;border:2px solid}
   .franja.ok{background:var(--verde-suave);border-color:var(--verde);color:var(--verde)}
   .franja.mal{background:var(--rojo-suave);border-color:var(--rojo);color:var(--rojo)}
+  .franja.aviso{background:var(--ambar-suave);border-color:var(--ambar);color:var(--ambar)}
   .franja.reenvio{background:var(--violeta-suave);border-color:var(--violeta);color:var(--violeta)}
 
   /* ====== Línea de tiempo del viaje ====== */
@@ -105,6 +106,7 @@
   .b-rojo{background:var(--rojo-suave);border-color:var(--rojo);color:#ffa198}
   .b-ambar{background:var(--ambar-suave);border-color:var(--ambar);color:#e3b341}
   .b-violeta{background:var(--violeta-suave);border-color:var(--violeta);color:#d2a8ff}
+  .b-gris{background:var(--gris-suave);border-color:var(--gris);color:var(--gris)}
   .b-verde{background:var(--verde-suave);border-color:var(--verde);color:#7ee787}
   .bandera code{font-family:var(--mono);background:#010409;padding:.05rem .35rem;border-radius:4px;border:1px solid var(--linea);font-size:.82rem;color:var(--verde)}
 
@@ -272,6 +274,37 @@ function registrable(dom){
   return et.length<=n ? et.join(".") : et.slice(-n).join(".");
 }
 
+/* ¿host es base o un subdominio de base? (comparación de dominio completo, no "contiene") */
+function pertenece(host, base){
+  if (!host || !base) return false;
+  const h = host.toLowerCase().replace(/\.$/,"");
+  return h === base || h.endsWith("." + base);
+}
+/* Nombre de host con dominio (descarta "by 2002:a05:…" o IPs sueltas) */
+function esNombreHost(h){
+  return !!h && /^[a-z0-9-]+(\.[a-z0-9-]+)+\.?$/i.test(h) && /[a-z]/i.test(h.replace(/\.$/,"").split(".").pop());
+}
+
+/* =====================================================================
+   ZONA DE CONFIANZA
+   Los Received se leen de arriba abajo: el de arriba del todo lo escribió
+   tu proveedor al entregarte el correo. Todo lo de debajo pudo venir
+   escrito ya por el remitente. La zona es el bloque CONTINUO desde arriba:
+   - ancla: el primer salto cuyo "by" es un nombre de host (Gmail empieza
+     con saltos internos "by 2002:…" sin nombre; esos van dentro);
+   - se corta en el primer salto cuyo "by" no pertenece al dominio del ancla.
+   Un salto falso más abajo nunca entra, aunque diga "by mx.google.com".
+   ===================================================================== */
+function zonaDeConfianza(received){
+  let i = 0;
+  while (i < received.length && !esNombreHost(received[i].por)) i++;
+  if (i === received.length) return {dominio: null, n: 0};
+  const dominio = registrable(received[i].por);
+  let n = i + 1;
+  while (n < received.length && pertenece(received[n].por, dominio)) n++;
+  return {dominio, n};   // received[0 .. n-1] están dentro de la zona
+}
+
 /* Servicios de alias/reenvío conocidos: reescriben remitentes LEGÍTIMAMENTE */
 const REENVIADORES = ["simplelogin","passinbox.com","slmail.me","addy.io","anonaddy",
   "mozmail.com","relay.firefox.com","duck.com","privaterelay.appleid.com","forwardemail.net"];
@@ -288,7 +321,7 @@ function esReenviador(texto){
    ===================================================================== */
 function parsearAuth(valores){
   const resultados = [];  // {servidor, metodo, resultado, dominio, extra}
-  for (const v of valores){
+  valores.forEach((v, cab)=>{
     const partes = v.split(";");
     const servidor = partes[0].trim().split(/\s/)[0];
     for (const p of partes.slice(1)){
@@ -297,9 +330,9 @@ function parsearAuth(valores){
       const metodo = m[1].toLowerCase(), resultado = m[2].toLowerCase();
       const domM = p.match(/header\.(?:d|from)=([^\s;]+)/i) || p.match(/smtp\.mailfrom=([^\s;]+)/i);
       const dominio = domM ? domM[1].replace(/^@/,"") : null;
-      resultados.push({servidor, metodo, resultado, dominio, extra: p.trim()});
+      resultados.push({servidor, metodo, resultado, dominio, extra: p.trim(), cab});
     }
-  }
+  });
   return resultados;
 }
 /* El mejor resultado por método (pass gana; si no hay pass, el peor manda) */
@@ -310,6 +343,34 @@ function resumenAuth(resultados, metodo){
   if (pass) return pass;
   const fail = del.find(r=>["fail","permerror"].includes(r.resultado));
   return fail || del[0];
+}
+
+/* Qué resultados son de TU proveedor y cuáles no.
+   - Propias: cabeceras cuyo servidor pertenece al dominio de la zona. Pero
+     el nombre del servidor lo puede copiar cualquiera, así que además solo
+     son CONFIABLES:
+       · la primera cabecera propia (el proveedor antepone la suya), y
+       · las propias que están por ENCIMA del último Received de la zona
+         (lo de debajo de ese salto ya venía escrito al llegar).
+     Gmail escribe una sola, debajo de su Received; Proton varias, encima.
+   - Por método manda la primera cabecera confiable que lo evalúa.
+   - Propia no confiable que contradice: contradicción (se avisa, no cuenta).
+   - Propia no confiable con un método nuevo, o de otro servidor: declarada.
+   posAR[cab] = posición de cada AR entre todas las cabeceras;
+   limite = posición del último Received de la zona. */
+function authDelProveedor(resultados, dominio, posAR, limite){
+  const propias = resultados.filter(r => pertenece(r.servidor, dominio));
+  const primeraCab = propias.length ? propias[0].cab : -1;
+  const confiable = r => r.cab === primeraCab || posAR[r.cab] < limite;
+  const cabDe = {};
+  for (const r of propias) if (confiable(r) && !(r.metodo in cabDe)) cabDe[r.metodo] = r.cab;
+  const auth = propias.filter(r => r.cab === cabDe[r.metodo]);
+  const resto = propias.filter(r => !auth.includes(r));
+  const contradicciones = resto.filter(r => r.metodo in cabDe &&
+    !auth.some(a => a.metodo === r.metodo && a.resultado === r.resultado));
+  const declaradas = resultados.filter(r => !pertenece(r.servidor, dominio))
+    .concat(resto.filter(r => !(r.metodo in cabDe)));
+  return {auth, contradicciones, declaradas};
 }
 
 /* =====================================================================
@@ -341,19 +402,23 @@ function analizar(){
   const rpAddr   = extraerDireccion(primera(H,"return-path"));
   const replyAddr= extraerDireccion(primera(H,"reply-to"));
   const fromDom = dominioDe(fromAddr), rpDom = dominioDe(rpAddr), replyDom = dominioDe(replyAddr);
-  const auth = parsearAuth(todas(H,"authentication-results"));
   const authPrevios = parsearAuth(todas(H,"arc-authentication-results")); // veredictos ANTES del reenvío
   const received = parsearReceived(todas(H,"received"));
   const banderas = [];
   function bandera(nivel, icono, html){ banderas.push({nivel, icono, html}); }
 
-  /* ¿Quién es tu proveedor? El servidor que firmó Authentication-Results */
-  const proveedor = auth.length ? registrable(auth[0].servidor) : null;
+  /* ¿Quién es tu proveedor? El dueño de los saltos de arriba (zona de confianza) */
+  const zona = zonaDeConfianza(received);
+  const posDe = nombre => H.map((h,i) => h.nombre===nombre ? i : -1).filter(i => i >= 0);
+  const limite = zona.n ? posDe("received")[zona.n-1] : -1;
+  const {auth, contradicciones, declaradas} = authDelProveedor(
+    parsearAuth(todas(H,"authentication-results")), zona.dominio, posDe("authentication-results"), limite);
 
-  /* ¿Hay un reenviador/alias por medio? */
+  /* Pistas de reenvío: Return-Path, X-SimpleLogin-* y el "from" de los Received
+     los escribe el remitente. Son PISTAS DECLARADAS, nunca prueba. */
   const pistasReenvio = [rpAddr, primera(H,"x-simplelogin-type") ? "simplelogin" : null,
     ...received.map(r=>r.de)].filter(Boolean).join(" ");
-  const reenviador = esReenviador(pistasReenvio);
+  const reenvioDeclarado = esReenviador(pistasReenvio);
   const fromOriginal = extraerDireccion(primera(H,"x-simplelogin-original-from") || primera(H,"x-pm-original-from"));
 
   /* ---- SEMÁFOROS ---- */
@@ -407,10 +472,9 @@ function analizar(){
   if (fromDom && rpDom && registrable(fromDom)===registrable(rpDom)){
     franja.className="franja ok";
     franja.textContent="✓ Coinciden: el remitente visible y el técnico son del mismo dominio.";
-  } else if (reenviador){
-    franja.className="franja reenvio";
-    franja.innerHTML="⇄ Divergen, pero hay un motivo legítimo: un servicio de alias/reenvío ("+escaparHTML(reenviador)+") reescribió el remitente técnico, como exige el estándar para no romper SPF."+
-      (fromOriginal ? " Remitente original real: <b>"+escaparHTML(fromOriginal)+"</b>." : "");
+  } else if (reenvioDeclarado){
+    franja.className="franja aviso";
+    franja.innerHTML="⚠ Divergen. Hay pistas de un servicio de alias/reenvío ("+escaparHTML(reenvioDeclarado)+"), pero son texto que puede escribir cualquiera y nada las verifica. Trátalo como divergencia mientras no haya otra prueba.";
   } else if (fromDom && rpDom){
     franja.className="franja mal";
     franja.textContent="✕ Divergen sin motivo aparente: el correo dice venir de "+fromDom+" pero el sobre técnico es de "+rpDom+". Patrón clásico de suplantación.";
@@ -433,14 +497,14 @@ function analizar(){
   const tiempo = $("tiempo"); tiempo.innerHTML="";
   const saltos = received.slice().reverse();   // ahora [0] = origen
   saltos.forEach((s,i)=>{
-    const esProveedor = proveedor && ((s.por||"").includes(proveedor) || (s.por||"").includes("proton"));
+    const esProveedor = (saltos.length-1-i) < zona.n;   // índice en el orden original (arriba = 0)
     const esFwd = esReenviador((s.de||"")+" "+(s.por||""));
     const div=document.createElement("div");
-    div.className="salto"+(esProveedor?" confianza":esFwd?" reenviador":"");
+    div.className="salto"+(esProveedor?" confianza":"");
     const etiqueta = esProveedor
       ? "<span class='etiqueta et-confianza'>Zona de confianza · tu proveedor</span>"
       : esFwd
-      ? "<span class='etiqueta et-reenviador'>Reenviador de alias</span>"
+      ? "<span class='etiqueta et-origen'>Se declara reenviador · no verificable</span>"
       : (i===0 ? "<span class='etiqueta et-origen'>Origen declarado · no verificable</span>"
                : "<span class='etiqueta et-origen'>No verificable</span>");
     div.innerHTML = etiqueta+
@@ -460,8 +524,18 @@ function analizar(){
   $("viaje").style.display="block";
 
   /* ---- BANDERAS ---- */
-  if (reenviador){
-    bandera("violeta","⇄","Correo reenviado por un servicio de alias (<code>"+escaparHTML(reenviador)+"</code>). Esto reescribe remitentes de forma legítima; los veredictos del tramo original se conservan en la cadena ARC.");
+  if (reenvioDeclarado){
+    bandera("ambar","⇄","Pistas de reenvío por un servicio de alias (<code>"+escaparHTML(reenvioDeclarado)+"</code>) en cabeceras que escribe el remitente. Un reenvío real reescribe remitentes de forma legítima, pero estas pistas solas no lo demuestran: un atacante puede escribirlas igual.");
+  }
+  if (contradicciones.length){
+    bandera("ambar","⚠","Hay resultados de autenticación que dicen venir de tu proveedor pero contradicen el suyo: "+
+      contradicciones.map(r=>"<code>"+escaparHTML(r.metodo+"="+r.resultado)+"</code>").join(", ")+
+      ". Tu proveedor escribe su veredicto arriba; uno posterior distinto puede venir de un reenvío anterior o estar <b>inyectado por el remitente</b>. No cuentan para el veredicto.");
+  }
+  if (declaradas.length){
+    bandera("gris","i","Resultados de autenticación que no se puede comprobar que escribiera tu proveedor: "+
+      declaradas.map(r=>"<code>"+escaparHTML(r.servidor+": "+r.metodo+"="+r.resultado)+"</code>").join(", ")+
+      ". Se ignoran para el veredicto.");
   }
   if (authPrevios.length){
     const dmarcPrevio = resumenAuth(authPrevios,"dmarc");
@@ -474,7 +548,7 @@ function analizar(){
   if (estados.spf==="fail") bandera("rojo","✕","SPF falló: el servidor que envió el correo no tiene permiso del dominio del sobre.");
   if (estados.dkim==="fail") bandera("rojo","✕","DKIM falló: la firma no valida — el mensaje se alteró o la firma es falsa.");
   if (estados.dmarc && estados.dmarc!=="pass") bandera("rojo","✕","DMARC no pasó: el dominio visible del From no respalda este correo.");
-  if (!auth.length) bandera("ambar","!","No hay cabecera <code>Authentication-Results</code>: tu proveedor no dejó veredicto, o las cabeceras están incompletas. Sin ella, esta app no puede evaluar la autenticación.");
+  if (!auth.length) bandera("ambar","!","No hay cabecera <code>Authentication-Results</code> de tu proveedor"+(zona.dominio?" (<code>"+escaparHTML(zona.dominio)+"</code>)":"")+": no dejó veredicto, o las cabeceras están incompletas. Sin ella, esta app no puede evaluar la autenticación.");
   const sinTLS = received.some(r=>!r.tls);
   if (sinTLS) bandera("ambar","!","Algún salto viajó sin cifrado TLS: el contenido pudo leerse en tránsito. Común en servidores antiguos; no implica fraude por sí solo.");
   const subj = primera(H,"subject");
