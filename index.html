@@ -509,7 +509,7 @@
 
   <!-- Semáforos de autenticación -->
   <section id="resumen" class="panel">
-    <label>Comprobaciones antifraude · veredicto de tu proveedor</label>
+    <label id="tituloSemaforos">Comprobaciones antifraude · veredicto de tu proveedor</label>
     <div id="semaforos" class="semaforos"></div>
     <div id="veredictoGlobal"></div>
     <details>
@@ -983,10 +983,6 @@ function esReenviador(texto){
    - DKIM: firma válida cuyo dominio (header.d / header.i) es un reenviador.
    - ARC: arc=pass Y el sellador (arc.chain) es un reenviador. arc=pass a
      secas solo dice que los sellos están íntegros, no QUIÉN selló. */
-function arcDeReenviador(auth){
-  return auth.some(r => r.metodo === "arc" && r.resultado === "pass" &&
-    ((r.extra.match(/arc\.chain=([^\s;]+)/i) || [])[1] || "").split(":").some(dominioReenviador));
-}
 function reenvioVerificado(auth){
   for (const r of auth){
     if (r.resultado !== "pass") continue;
@@ -1062,6 +1058,35 @@ function authDelProveedor(resultados, dominio, posAR, limite){
   return {auth, contradicciones, declaradas};
 }
 
+/* VEREDICTO DEL REMITENTE ORIGINAL, CONSERVADO POR ARC
+   Cuando un reenviador reenvía, tu proveedor evalúa SPF/DKIM/DMARC sobre el
+   reenviador, no sobre el remitente original. El original queda en la
+   ARC-Authentication-Results (AAR) que escribió el reenviador. Se usa solo si:
+     · tu proveedor dice arc=pass Y su arc.chain nombra a los selladores;
+     · el sellador de la instancia i es un reenviador conocido;
+     · hay EXACTAMENTE UNA AAR con ese i (ninguna o duplicada → no se usa).
+   arc=pass sin AAR, o con un sellador desconocido: no cambia nada.
+   Formato de arc.chain (Proton): ":sellador1:sellador2", posición = i.
+   Se ignoran los huecos vacíos, así que vale también sin ":" inicial. */
+function aarDelReenviador(H, auth){
+  const arc = auth.find(r => r.metodo === "arc" && r.resultado === "pass");
+  const cadena = arc && (arc.extra.match(/arc\.chain=([^\s;]+)/i) || [])[1];
+  if (!cadena) return null;
+  const selladores = cadena.split(":").filter(Boolean);       // [0] = instancia i=1
+  const aars = todas(H, "arc-authentication-results").map(v => {
+    const m = v.match(/^\s*i=(\d+)\s*;\s*([\s\S]*)$/i);
+    return m ? {i: +m[1], resto: m[2]} : null;
+  }).filter(Boolean);
+  for (let k = 0; k < selladores.length; k++){
+    const reenviador = dominioReenviador(selladores[k]);
+    if (!reenviador) continue;
+    const deEsa = aars.filter(a => a.i === k + 1);
+    if (deEsa.length !== 1) return null;
+    return {i: k + 1, reenviador, resultados: parsearAuth([deEsa[0].resto])};
+  }
+  return null;
+}
+
 /* =====================================================================
    4. PARSEO DE Received (el viaje)
    ===================================================================== */
@@ -1119,9 +1144,33 @@ function analizar(){
     ["dmarc","DMARC","¿El dominio del From que ves está respaldado?"],
     ["arc","ARC","¿Un reenvío conservó los veredictos originales?"]
   ];
+  /* ¿De quién es el veredicto? Del remitente original si ARC lo conserva de
+     forma verificable; si no, de tu proveedor. ARC (el semáforo) siempre es
+     del proveedor: es él quien comprobó la cadena. */
+  let original = aarDelReenviador(H, auth);
+  /* Cruce: la AAR dice sobre QUÉ dominio emitió su veredicto (dmarc header.from).
+     Si no coincide con el From que ves, sería enseñarte el veredicto de otro
+     dominio: no se usa, se vuelve al proveedor y se dice por qué. */
+  let motivoSinOriginal = null, aarRechazada = null;
+  if (original){
+    aarRechazada = original;   // si no pasa el cruce, se enseña como declarada
+    const dm = resumenAuth(original.resultados, "dmarc");
+    const aarFrom = dm && dm.dominio;
+    if (!aarFrom){
+      motivoSinOriginal = "La cadena ARC de <code>"+escaparHTML(original.reenviador)+"</code> está verificada, pero su veredicto no dice sobre qué dominio se emitió (no trae DMARC). Se muestra el de tu proveedor.";
+      original = null;
+    } else if (!fromDom || registrable(aarFrom) !== registrable(fromDom)){
+      motivoSinOriginal = "La cadena ARC de <code>"+escaparHTML(original.reenviador)+"</code> está verificada, pero su veredicto es sobre <code>"+escaparHTML(aarFrom)+
+        "</code> y el remitente que ves es <code>"+escaparHTML(fromDom||"?")+"</code>. No coinciden: se muestra el veredicto de tu proveedor.";
+      original = null;
+    }
+  }
+  $("tituloSemaforos").textContent = original
+    ? "Comprobaciones antifraude · veredicto del remitente original, conservado por ARC a través de "+original.reenviador
+    : "Comprobaciones antifraude · veredicto de tu proveedor";
   const estados = {};
   metodos.forEach(([clave, titulo, descr])=>{
-    const r = resumenAuth(auth, clave);
+    const r = resumenAuth(original && clave !== "arc" ? original.resultados : auth, clave);
     estados[clave] = r ? r.resultado : null;
     let clase="na", texto="—", detalle="No presente";
     if (r){
@@ -1143,6 +1192,16 @@ function analizar(){
     // Sin ninguna AR atribuible a tu proveedor no hay veredicto: gris, nunca deducido.
     vgClase="vg-gris"; vgIcono="?"; vgTitulo="No se pudo confirmar el veredicto de tu proveedor";
     vgTexto="No hay ningún resultado de autenticación que se pueda atribuir a tu proveedor. Esta app no puede decir si el remitente es quien dice ser, y no debes deducirlo de ninguna otra parte de las cabeceras.";
+  } else if (original && estados.dmarc==="pass"){
+    vgClase="vg-ok"; vgIcono="✓"; vgTitulo="Remitente original autenticado";
+    vgTexto="Veredicto del remitente original, conservado por ARC a través de <b>"+escaparHTML(original.reenviador)+"</b> (tu proveedor verificó ese sello). El dominio del remitente original respalda este correo. Ojo: autenticado significa que ES quien dice ser, no que sea buena gente.";
+  } else if (original){
+    vgClase = (estados.dmarc || estados.spf==="fail" || estados.dkim==="fail") ? "vg-mal" : "vg-neutro";
+    vgIcono = vgClase==="vg-mal" ? "✕" : "!";
+    vgTitulo = vgClase==="vg-mal" ? "El remitente original no se autenticó" : "Autenticación del remitente original incompleta";
+    vgTexto="Veredicto del remitente original, conservado por ARC a través de <b>"+escaparHTML(original.reenviador)+"</b> (tu proveedor verificó ese sello). "+
+      (vgClase==="vg-mal" ? "El reenvío es legítimo, pero el correo que reenvió no estaba respaldado por el dominio que aparece como remitente. No pulses enlaces ni respondas."
+                          : "Faltan comprobaciones del tramo original o quedaron en resultado neutro: extrema la cautela.");
   } else if (estados.dmarc==="pass"){
     vgClase="vg-ok"; vgIcono="✓"; vgTitulo="Remitente autenticado";
     vgTexto="Tu proveedor verificó que el dominio del remitente respalda este correo. Ojo: autenticado significa que ES quien dice ser, no que sea buena gente — un estafador puede enviar desde su propio dominio bien configurado.";
@@ -1238,11 +1297,17 @@ function analizar(){
       declaradas.map(r=>"<code>"+escaparHTML(r.servidor+": "+r.metodo+"="+r.resultado)+"</code>").join(", ")+
       ". Se ignoran para el veredicto.");
   }
-  if (authPrevios.length && !arcDeReenviador(auth)){
+  if (motivoSinOriginal){
+    // No cuenta para el veredicto, pero se enseña: perder la información es peor
+    // que mostrarla sin garantía. Si se confirma el formato real, se quita el ámbar.
+    const declarado = ["dmarc","spf","dkim"].map(m => resumenAuth(aarRechazada.resultados, m)).filter(Boolean)
+      .map(r => "<code>"+escaparHTML(r.metodo+"="+r.resultado+(r.dominio?" ("+r.dominio+")":""))+"</code>").join(", ");
+    bandera("ambar","⧉",motivoSinOriginal+(declarado ? " Lo que declara esa cadena, sin garantía para este correo: "+declarado+"." : ""));
+  } else if (authPrevios.length && !original){
     bandera("gris","⧉","Hay una cabecera <code>ARC-Authentication-Results</code>, pero tu proveedor no verificó que la sellara un reenviador conocido: cualquiera puede escribirla. Su contenido no se usa.");
-  } else if (authPrevios.length){
-    const dmarcPrevio = resumenAuth(authPrevios,"dmarc");
-    const spfPrevio = resumenAuth(authPrevios,"spf");
+  } else if (original){
+    const dmarcPrevio = resumenAuth(original.resultados,"dmarc");
+    const spfPrevio = resumenAuth(original.resultados,"spf");
     bandera(dmarcPrevio && dmarcPrevio.resultado==="pass" ? "verde" : "ambar","⧉",
       "La cadena <b>ARC</b> guarda el veredicto de ANTES del reenvío: "+
       (dmarcPrevio?("DMARC del remitente original (<code>"+escaparHTML(dmarcPrevio.dominio||"?")+"</code>): <b>"+dmarcPrevio.resultado+"</b>. "):"")+
