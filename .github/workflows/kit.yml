@@ -1,0 +1,25 @@
+name: kit
+on: [push, pull_request]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # 1. Drift (lo más barato primero): el index.html subido debe ser el que genera el script
+      - run: python3 construir_kit.py
+      - run: git diff --exit-code index.html
+      # 2. Tests (node --test sin argumentos busca los *.test.js)
+      # Dos informes: legible en el log (spec) y JUnit en un archivo que se
+      # guarda SIEMPRE, también en verde: si un fallo no se reproduce, deja rastro.
+      - run: >
+          node --test --test-timeout=15000
+          --test-reporter=spec --test-reporter-destination=stdout
+          --test-reporter=junit --test-reporter-destination=resultados.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultados-tests
+          path: resultados.xml

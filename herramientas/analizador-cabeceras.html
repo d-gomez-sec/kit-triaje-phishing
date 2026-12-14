@@ -285,6 +285,9 @@ function pertenece(host, base){
    (tests/analizador.test.js las prueba una a una):
    1. Solo letras, dígitos, guiones y puntos  → descarta todo IPv6 ("2002:a05:…",
       "[2001:db8::1]", "::ffff:1.2.3.4"), porque llevan ":" o corchetes.
+      El juego es DELIBERADAMENTE estrecho: no es la lista de lo que DNS permite.
+      No lo amplíes (p. ej. con "_"): cada carácter nuevo es una forma más de
+      que un literal pase por nombre de host.
    2. Al menos un punto                       → descarta nombres sueltos ("localhost").
    3. La última etiqueta contiene una letra   → descarta IPv4 ("209.85.128.52").
    Un punto final ("mx.google.com.") se admite. */

@@ -596,13 +596,14 @@
       <summary>¿Qué hace cada parte del comando?</summary>
       <div class="cuerpo">
         <code>curl</code> — herramienta de línea de comandos para hacer peticiones web. Viene incluida en Windows 10/11, macOS y Linux; en Android se instala con la app <b>Termux</b> (<code>pkg install curl</code>).<br><br>
+        <code>-g</code> — <i>globoff</i>: curl no interpreta los corchetes <code>[]</code> ni las llaves <code>{}</code> de la URL como patrones. Sin él, una URL con <code>{a,b}</code> haría una petición por cada variante.<br>
         <code>-s</code> — <i>silent</i>: oculta la barra de progreso para que la salida quede limpia.<br>
         <code>-I</code> — pide solo las <b>cabeceras</b> (petición HEAD), no el contenido. Menos ruido y menos exposición.<br>
         <code>-L</code> — <i>location</i>: sigue las redirecciones automáticamente, saltando de una a la siguiente.<br>
         <code>--max-redirs 10</code> — límite de saltos, para que un bucle malicioso de redirecciones infinitas no te deje colgado.<br>
         <code>-A "Mozilla/5.0..."</code> — <i>agent</i>: le dice a curl que se presente ante el servidor como si fuera un navegador Firefox, en vez de anunciarse como "curl". Muchos servidores protegidos (Cloudflare y similares) rechazan las peticiones que dicen venir de curl con un <code>403 Prohibido</code> aunque el enlace funcione perfectamente en un navegador. Este disfraz evita esos falsos rechazos. No es infalible —algunas protecciones exigen más pruebas de ser humano—, pero resuelve la mayoría.<br>
-        Las comillas alrededor de la URL evitan que caracteres como <code>&amp;</code> o <code>?</code> los interprete tu terminal en vez de curl.<br><br>
-        <b>Nota Windows:</b> en PowerShell escribe <code>curl.exe</code> (con el .exe), porque <code>curl</code> a secas es un alias de otra cosa.
+        Las <b>comillas simples</b> alrededor de la URL hacen que tu terminal no interprete nada de dentro: ni <code>&amp;</code>, ni <code>?</code>, ni <code>$</code>. Por eso, si la URL trae una comilla simple, se envía codificada como <code>%27</code>; el destino la recibe igual.<br><br>
+        <b>Nota Windows:</b> usa <b>PowerShell</b> (la terminal por defecto en Windows 10/11) y escribe <code>curl.exe</code> (con el .exe), porque <code>curl</code> a secas es un alias de otra cosa. No uses <code>cmd</code>: ahí las comillas simples no protegen y variables como <code>%CD%</code> se sustituyen dentro de la URL.
       </div>
     </details>
   </section>
@@ -913,6 +914,9 @@ function pertenece(host, base){
    (tests/analizador.test.js las prueba una a una):
    1. Solo letras, dígitos, guiones y puntos  → descarta todo IPv6 ("2002:a05:…",
       "[2001:db8::1]", "::ffff:1.2.3.4"), porque llevan ":" o corchetes.
+      El juego es DELIBERADAMENTE estrecho: no es la lista de lo que DNS permite.
+      No lo amplíes (p. ej. con "_"): cada carácter nuevo es una forma más de
+      que un literal pase por nombre de host.
    2. Al menos un punto                       → descarta nombres sueltos ("localhost").
    3. La última etiqueta contiene una letra   → descarta IPv4 ("209.85.128.52").
    Un punto final ("mx.google.com.") se admite. */
@@ -1356,6 +1360,7 @@ const ACORTADORES = new Set(["bit.ly","tinyurl.com","t.co","goo.gl","ow.ly","is.
 const CODIGOS = {
   301:["bg-azul","Redirección permanente"], 308:["bg-azul","Redirección permanente"],
   302:["bg-ambar","Redirección temporal"],  307:["bg-ambar","Redirección temporal"],
+  405:["bg-ambar","HEAD no admitido"],
   303:["bg-azul","Redirección (ver otro)"],
   200:["bg-verde","Página entregada"],
   403:["bg-rojo","Acceso prohibido"], 404:["bg-rojo","No existe"], 410:["bg-rojo","Retirado"],
@@ -1395,6 +1400,26 @@ function escaparHTML(s){
   return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
 
+/* ============ PASO 1: generar el comando ============
+   Una sola forma, válida en bash y PowerShell: todo entre comillas SIMPLES,
+   dentro de las cuales ninguna de las dos expande nada ($HOME, $(...), `...`).
+   La única comilla simple posible (la de la URL) se convierte en %27, así que
+   no hace falta escaparla. -g: sin "globbing" de [] y {}.
+   tests/expansor.test.js lo ejecuta contra bash y curl reales. */
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0";
+function urlParaComando(url){ return url.replace(/'/g, "%27"); }
+function entreSimples(txt){
+  if (txt.includes("'")) throw new Error("comilla simple sin codificar");
+  return "'" + txt + "'";
+}
+function comandoCurl(url){
+  return "curl -g -sIL --max-redirs 10 -A " + entreSimples(UA) + " " + entreSimples(urlParaComando(url));
+}
+/* Servidor que rechaza HEAD (405): GET pidiendo solo el primer byte; cabeceras a pantalla */
+function comando405(url, nulo){
+  return "curl -g -sL --max-redirs 10 -A " + entreSimples(UA) + " -r 0-0 -o " + (nulo || "/dev/null") + " -D - " + entreSimples(urlParaComando(url));
+}
+
 /* ============ PASO 1: generar el comando ============ */
 const inputURL = document.getElementById("urlCorta");
 inputURL.addEventListener("input", ()=>{
@@ -1402,9 +1427,7 @@ inputURL.addEventListener("input", ()=>{
   const caja = document.getElementById("cajaComando");
   if (!v){ caja.style.display="none"; return; }
   const conEsquema = /^https?:\/\//i.test(v) ? v : "https://"+v;
-  /* Saneado básico: comillas dentro de la URL romperían el comando */
-  const limpia = conEsquema.replace(/["'`\\]/g,"");
-  document.getElementById("txtComando").textContent = 'curl -sIL --max-redirs 10 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Gecko/20100101 Firefox/128.0" "'+limpia+'"';
+  document.getElementById("txtComando").textContent = comandoCurl(conEsquema);
   caja.style.display="block";
 });
 document.getElementById("btnCopiarCmd").addEventListener("click", ()=>{
@@ -1544,6 +1567,12 @@ function analizar(){
     bandera("ambar","!","La cadena termina en <b>403 · Prohibido</b>, pero ojo: <b>esto NO suele significar que el enlace esté muerto</b>. Lo más habitual es que el servidor"+
       (pistaCF ? " (protegido por <b>Cloudflare</b>, como ves arriba)" : "")+
       " haya rechazado la petición por venir de <code>curl</code> en vez de un navegador de verdad. La misma página puede abrir sin problema en tu navegador. Para descartarlo, vuelve al paso 1: el comando ya incluye el disfraz <code>-A</code>, pero si algún servidor sigue devolviendo 403, es esta protección antibot, no el enlace. Fíjate en el dominio de destino y en si los parámetros parecen legítimos antes de dar nada por muerto.");
+  } else if (final.codigo===405){
+    const u = inputURL.value.trim();
+    const url = /^https?:\/\//i.test(u) ? u : "https://"+u;
+    bandera("ambar","!","La cadena termina en <b>405 · Método no admitido</b>: el servidor <b>rechaza las peticiones HEAD</b> (las de <code>-I</code>), no el enlace. Repite con este comando, que hace un GET pidiendo solo el primer byte y muestra las cabeceras:"+
+      "<span class='url-destino'>"+escaparHTML(comando405(url))+"</span>"+
+      "En PowerShell: <code>curl.exe</code> en vez de <code>curl</code> y <code>NUL</code> en vez de <code>/dev/null</code>.");
   } else if (final.codigo===404 || final.codigo===410){
     bandera("azul","i","La cadena muere en un <b>"+final.codigo+"</b> (no existe / retirado). En un dominio que reconozcas, lo más habitual es de lo más inocente: la página <b>caducó o se movió</b> — típico en enlaces cortos antiguos de campañas de marketing, sorteos o promociones ya terminadas. Solo si el dominio de destino ya parecía sospechoso cobra fuerza la otra lectura: que el acortador o el hosting hayan <b>desactivado el enlace por denuncias</b>, en cuyo caso llegarías tarde al fraude — la mejor noticia posible. Mira el dominio para saber en cuál de los dos casos estás.");
   } else if (final.codigo>=400){

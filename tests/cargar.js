@@ -6,7 +6,7 @@
 //   document: getElementById (devuelve siempre el mismo elemento por id),
 //             createElement, querySelector, querySelectorAll ([]), addEventListener (no hace nada)
 //   elemento: value, textContent, innerHTML, className, style, hijos[] (lo añadido con appendChild),
-//             appendChild, addEventListener, focus, scrollIntoView, classList (no-op),
+//             appendChild, addEventListener (guarda el manejador en _on[tipo]), focus, scrollIntoView, classList (no-op),
 //             querySelector, querySelectorAll ([]), setAttribute, removeAttribute
 //   globales: alert (no-op), console, navigator.clipboard ({}), window ({}), URL, setTimeout
 // app.leer("NOMBRE") devuelve una const/let de nivel superior del script.
@@ -18,7 +18,7 @@ function elemento() {
   const el = {
     value: "", textContent: "", innerHTML: "", className: "", style: {}, hijos: [],
     appendChild(h) { el.hijos.push(h); return h; },
-    addEventListener() {}, focus() {}, scrollIntoView() {},
+    _on: {}, addEventListener(t, f) { el._on[t] = f; }, focus() {}, scrollIntoView() {},
     classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
     querySelector() { return elemento(); }, querySelectorAll() { return []; },
     setAttribute() {}, removeAttribute() {},
