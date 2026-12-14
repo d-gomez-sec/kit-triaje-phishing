@@ -113,3 +113,40 @@ test("AR inyectada con un método que tu proveedor no evaluó: declarada, no cue
   const r = analizar(con("Authentication-Results: mx.google.com; dkim=pass header.d=paypal.com"));
   assert.ok(r.banderas.some(b => b.startsWith("bandera b-gris") && b.includes("dkim=pass")));
 });
+
+// ---- Reenvío verificado (solo con prueba del proveedor) ----
+test("ejemplo real incluido (SimpleLogin → Proton): reenvío verificado y ARC usado", () => {
+  const app = cargar("analizador-cabeceras.html");
+  const r = analizar(app.leer("EJEMPLO"));
+  assert.match(r.franja, /reenvío <b>verificado<\/b>/);
+  assert.equal(r.veredicto, "veredicto-global vg-ok");
+  assert.ok(r.banderas.some(b => b.startsWith("bandera b-verde") && b.includes("notice.aliexpress.com")));
+});
+test("DKIM de un reenviador en la AR del proveedor (formato Gmail header.i) lo verifica", () => {
+  const r = analizar(con().replace("smtp.mailfrom=evil.example;", "smtp.mailfrom=evil.example; dkim=pass header.i=@passinbox.com header.s=dkim;"));
+  assert.match(r.franja, /verificado/);
+});
+test("dkim=pass de simplelogin.co.evil.example NO verifica (dominio completo, no 'contiene')", () => {
+  const r = analizar(con().replace("smtp.mailfrom=evil.example;", "smtp.mailfrom=evil.example; dkim=pass header.d=simplelogin.co.evil.example;"));
+  assert.doesNotMatch(r.franja, /verificado/);
+});
+test("dkim=fail de un reenviador en la AR del proveedor NO verifica", () => {
+  const r = analizar(con().replace("smtp.mailfrom=evil.example;", "smtp.mailfrom=evil.example; dkim=fail header.d=simplelogin.co;"));
+  assert.doesNotMatch(r.franja, /verificado/);
+});
+test("dkim=pass de un reenviador en una AR inyectada NO verifica", () => {
+  const r = analizar(con("Authentication-Results: mx.google.com; dkim=pass header.d=simplelogin.co"));
+  assert.doesNotMatch(r.franja, /verificado/);
+});
+test("arc=pass sin sellador reenviador NO verifica ni da por buena la ARC-Authentication-Results", () => {
+  const r = analizar(con("ARC-Authentication-Results: i=1; mx.google.com; dmarc=pass header.from=paypal.com")
+    .replace("smtp.mailfrom=evil.example;", "smtp.mailfrom=evil.example; arc=pass (i=1);"));
+  assert.doesNotMatch(r.franja, /verificado/);
+  assert.ok(!r.banderas.some(b => b.startsWith("bandera b-verde")));
+});
+test("Reply-To a un dominio de alias sin reenvío verificado: rojo, no violeta", () => {
+  const app = cargar("analizador-cabeceras.html");
+  app.ids.entrada = { value: con("Reply-To: <pagos@passinbox.com>") };
+  app.analizar();
+  assert.equal(app.ids.replyTo.className, "franja mal");
+});

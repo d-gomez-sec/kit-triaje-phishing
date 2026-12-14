@@ -305,13 +305,42 @@ function zonaDeConfianza(received){
   return {dominio, n};   // received[0 .. n-1] están dentro de la zona
 }
 
-/* Servicios de alias/reenvío conocidos: reescriben remitentes LEGÍTIMAMENTE */
-const REENVIADORES = ["simplelogin","passinbox.com","slmail.me","addy.io","anonaddy",
-  "mozmail.com","relay.firefox.com","duck.com","privaterelay.appleid.com","forwardemail.net"];
+/* Servicios de alias/reenvío conocidos: reescriben remitentes LEGÍTIMAMENTE.
+   Dominios COMPLETOS: se comparan con pertenece(), no con "contiene". */
+const REENVIADORES = ["simplelogin.co","simplelogin.com","slmail.me","aleeas.com","passinbox.com",
+  "passmail.net","passmail.com","addy.io","anonaddy.com","anonaddy.me","mozmail.com",
+  "relay.firefox.com","duck.com","privaterelay.appleid.com","forwardemail.net"];
+function dominioReenviador(host){
+  return REENVIADORES.find(r => pertenece(host, r)) || null;
+}
+/* PISTA (texto libre que escribe el remitente): ¿menciona algún reenviador? */
 function esReenviador(texto){
   if (!texto) return null;
   const t = texto.toLowerCase();
   return REENVIADORES.find(r => t.includes(r)) || null;
+}
+/* PRUEBA: solo con resultados de TU proveedor (los de authDelProveedor).
+   - DKIM: firma válida cuyo dominio (header.d / header.i) es un reenviador.
+   - ARC: arc=pass Y el sellador (arc.chain) es un reenviador. arc=pass a
+     secas solo dice que los sellos están íntegros, no QUIÉN selló. */
+function arcDeReenviador(auth){
+  return auth.some(r => r.metodo === "arc" && r.resultado === "pass" &&
+    ((r.extra.match(/arc\.chain=([^\s;]+)/i) || [])[1] || "").split(":").some(dominioReenviador));
+}
+function reenvioVerificado(auth){
+  for (const r of auth){
+    if (r.resultado !== "pass") continue;
+    if (r.metodo === "dkim"){
+      const d = dominioReenviador(r.dominio);
+      if (d) return {dominio: d, via: "firma DKIM", arc: false};
+    }
+    if (r.metodo === "arc"){
+      const cadena = (r.extra.match(/arc\.chain=([^\s;]+)/i) || [])[1];
+      const d = cadena && cadena.split(":").map(dominioReenviador).find(Boolean);
+      if (d) return {dominio: d, via: "cadena ARC", arc: true};
+    }
+  }
+  return null;
 }
 
 /* =====================================================================
@@ -328,8 +357,8 @@ function parsearAuth(valores){
       const m = p.trim().match(/^(spf|dkim|dmarc|arc)=([a-z]+)/i);
       if (!m) continue;
       const metodo = m[1].toLowerCase(), resultado = m[2].toLowerCase();
-      const domM = p.match(/header\.(?:d|from)=([^\s;]+)/i) || p.match(/smtp\.mailfrom=([^\s;]+)/i);
-      const dominio = domM ? domM[1].replace(/^@/,"") : null;
+      const domM = p.match(/header\.(?:d|i|from)=([^\s;]+)/i) || p.match(/smtp\.mailfrom=([^\s;]+)/i);
+      const dominio = domM ? domM[1].replace(/^.*@/,"") : null;
       resultados.push({servidor, metodo, resultado, dominio, extra: p.trim(), cab});
     }
   });
@@ -416,9 +445,10 @@ function analizar(){
 
   /* Pistas de reenvío: Return-Path, X-SimpleLogin-* y el "from" de los Received
      los escribe el remitente. Son PISTAS DECLARADAS, nunca prueba. */
-  const pistasReenvio = [rpAddr, primera(H,"x-simplelogin-type") ? "simplelogin" : null,
+  const pistasReenvio = [rpAddr, primera(H,"x-simplelogin-type") ? "simplelogin.co" : null,
     ...received.map(r=>r.de)].filter(Boolean).join(" ");
   const reenvioDeclarado = esReenviador(pistasReenvio);
+  const reenvio = reenvioVerificado(auth);   // null si no hay PRUEBA del proveedor
   const fromOriginal = extraerDireccion(primera(H,"x-simplelogin-original-from") || primera(H,"x-pm-original-from"));
 
   /* ---- SEMÁFOROS ---- */
@@ -472,6 +502,11 @@ function analizar(){
   if (fromDom && rpDom && registrable(fromDom)===registrable(rpDom)){
     franja.className="franja ok";
     franja.textContent="✓ Coinciden: el remitente visible y el técnico son del mismo dominio.";
+  } else if (reenvio){
+    franja.className="franja reenvio";
+    franja.innerHTML="⇄ Divergen por un reenvío <b>verificado</b>: tu proveedor comprobó la "+reenvio.via+" de <b>"+escaparHTML(reenvio.dominio)+
+      "</b>, un servicio de alias/reenvío, que reescribe el remitente técnico como exige el estándar para no romper SPF."+
+      (fromOriginal ? " Remitente original declarado por el reenviador: <b>"+escaparHTML(fromOriginal)+"</b>." : "");
   } else if (reenvioDeclarado){
     franja.className="franja aviso";
     franja.innerHTML="⚠ Divergen. Hay pistas de un servicio de alias/reenvío ("+escaparHTML(reenvioDeclarado)+"), pero son texto que puede escribir cualquiera y nada las verifica. Trátalo como divergencia mientras no haya otra prueba.";
@@ -484,7 +519,7 @@ function analizar(){
   }
   const rt = $("replyTo");
   if (replyAddr && fromDom && replyDom && registrable(replyDom)!==registrable(fromDom)){
-    const rtReenvio = esReenviador(replyAddr);
+    const rtReenvio = reenvio && pertenece(replyDom, reenvio.dominio);
     rt.className = "franja "+(rtReenvio ? "reenvio" : "mal");
     rt.style.display="block";
     rt.innerHTML = rtReenvio
@@ -498,7 +533,7 @@ function analizar(){
   const saltos = received.slice().reverse();   // ahora [0] = origen
   saltos.forEach((s,i)=>{
     const esProveedor = (saltos.length-1-i) < zona.n;   // índice en el orden original (arriba = 0)
-    const esFwd = esReenviador((s.de||"")+" "+(s.por||""));
+    const esFwd = !esProveedor && esReenviador((s.de||"")+" "+(s.por||""));
     const div=document.createElement("div");
     div.className="salto"+(esProveedor?" confianza":"");
     const etiqueta = esProveedor
@@ -524,7 +559,9 @@ function analizar(){
   $("viaje").style.display="block";
 
   /* ---- BANDERAS ---- */
-  if (reenvioDeclarado){
+  if (reenvio){
+    bandera("violeta","⇄","Correo reenviado por un servicio de alias (<code>"+escaparHTML(reenvio.dominio)+"</code>), verificado por tu proveedor con la "+reenvio.via+". Esto reescribe remitentes de forma legítima.");
+  } else if (reenvioDeclarado){
     bandera("ambar","⇄","Pistas de reenvío por un servicio de alias (<code>"+escaparHTML(reenvioDeclarado)+"</code>) en cabeceras que escribe el remitente. Un reenvío real reescribe remitentes de forma legítima, pero estas pistas solas no lo demuestran: un atacante puede escribirlas igual.");
   }
   if (contradicciones.length){
@@ -537,7 +574,9 @@ function analizar(){
       declaradas.map(r=>"<code>"+escaparHTML(r.servidor+": "+r.metodo+"="+r.resultado)+"</code>").join(", ")+
       ". Se ignoran para el veredicto.");
   }
-  if (authPrevios.length){
+  if (authPrevios.length && !arcDeReenviador(auth)){
+    bandera("gris","⧉","Hay una cabecera <code>ARC-Authentication-Results</code>, pero tu proveedor no verificó que la sellara un reenviador conocido: cualquiera puede escribirla. Su contenido no se usa.");
+  } else if (authPrevios.length){
     const dmarcPrevio = resumenAuth(authPrevios,"dmarc");
     const spfPrevio = resumenAuth(authPrevios,"spf");
     bandera(dmarcPrevio && dmarcPrevio.resultado==="pass" ? "verde" : "ambar","⧉",
@@ -570,7 +609,7 @@ function analizar(){
   const ficha = $("ficha"); ficha.innerHTML="";
   [["Asunto", subj],["Fecha", primera(H,"date")],["Message-Id", primera(H,"message-id")],
    ["Para", extraerDireccion(primera(H,"to"))],
-   ["Remitente original", fromOriginal],
+   ["Remitente original (declarado)", fromOriginal],
    ["Saltos Received", String(received.length)]
   ].forEach(([k,v])=>{
     if (!v) return;
