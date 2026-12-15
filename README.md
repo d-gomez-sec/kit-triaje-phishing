@@ -80,7 +80,7 @@ El script es determinista —partiendo de las mismas herramientas produce siempr
 
 **Todo en local, sin dependencias.** Ninguna herramienta envía datos a ningún servidor. No hay librerías externas: cada herramienta es HTML, CSS y JavaScript en un solo archivo. El único paso de construcción es `construir_kit.py`, que funde las cuatro en `index.html`.
 
-**Fusión sin iframes.** El lanzador une las cuatro herramientas en un documento. Como cada una traía sus propias variables, IDs y clases CSS repetidas, hacía falta aislarlas: el CSS de cada herramienta se reescribe con su ámbito (`#app0 .panel` en lugar de `.panel`) y cada bloque de JavaScript se envuelve en una función autoejecutable con un objeto `document` acotado a su contenedor. Así conviven **sin modificar el código original de ninguna herramienta**.
+**Fusión sin iframes.** El lanzador une las cuatro herramientas en un documento. Como cada una traía sus propias variables, IDs y clases CSS repetidas, hacía falta aislarlas: el CSS de cada herramienta se reescribe con su ámbito (`#app0 .panel` en lugar de `.panel`) y cada bloque de JavaScript se envuelve en una función autoejecutable con un objeto `document` acotado a su contenedor. Además, los IDs de cada herramienta llevan en el documento fundido el prefijo de su contenedor (`app2-entrada`): no hay IDs repetidos, los `label for` y `aria-*` apuntan a su propia herramienta y el `document` acotado traduce `getElementById("entrada")`. Todo ello **sin modificar el código original de ninguna herramienta**.
 
 Se descartó la solución con `iframe`, más simple, porque los navegadores móviles bloquean la carga de archivos locales vecinos cuando la página se abre desde `file://` o `content://`.
 

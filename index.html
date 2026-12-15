@@ -86,12 +86,12 @@
 #app0 textarea:focus{outline:2px solid var(--verde)}
 #app0 .botones{display:flex;gap:.6rem;margin-top:.8rem;flex-wrap:wrap}
 #app0 button{font-family:var(--sans);font-weight:600;font-size:.88rem;padding:.6rem 1.3rem;border-radius:10px;cursor:pointer;border:1px solid transparent}
-#app0 #btnAnalizar{background:var(--verde);color:#0d1117}
-#app0 #btnAnalizar:hover{background:#4fd162}
+#app0 #app0-btnAnalizar{background:var(--verde);color:#0d1117}
+#app0 #app0-btnAnalizar:hover{background:#4fd162}
 #app0 .btn-sec{background:var(--gris-suave);color:var(--tinta);border-color:var(--linea)}
 #app0 .btn-sec:hover{background:#2d333b;border-color:var(--verde)}
 #app0 button:focus-visible{outline:3px solid var(--verde);outline-offset:2px}/* ====== Semáforo grande de veredicto ====== */
-#app0 #resumen{display:none}
+#app0 #app0-resumen{display:none}
 #app0 .semaforos{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.8rem}
 #app0 .luz{border-radius:12px;padding:1rem;text-align:center;border:2px solid}
 #app0 .luz .metodo{font-size:.72rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;opacity:.8}
@@ -117,7 +117,7 @@
 #app0 .vg-neutro{background:var(--ambar-suave);border-color:var(--ambar)}
 #app0 .vg-neutro .circulo{background:var(--ambar)}
 #app0 .vg-neutro strong{color:var(--ambar)}/* ====== Cara a cara de remitentes ====== */
-#app0 #remitentes{display:none}
+#app0 #app0-remitentes{display:none}
 #app0 .cara-a-cara{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
   @media (max-width:640px){
 #app0 .cara-a-cara{grid-template-columns:1fr} }
@@ -130,7 +130,7 @@
 #app0 .franja.mal{background:var(--rojo-suave);border-color:var(--rojo);color:var(--rojo)}
 #app0 .franja.aviso{background:var(--ambar-suave);border-color:var(--ambar);color:var(--ambar)}
 #app0 .franja.reenvio{background:var(--violeta-suave);border-color:var(--violeta);color:var(--violeta)}/* ====== Línea de tiempo del viaje ====== */
-#app0 #viaje{display:none}
+#app0 #app0-viaje{display:none}
 #app0 .tiempo{position:relative;margin-left:14px;border-left:3px solid var(--linea);padding-left:1.1rem}
 #app0 .salto{position:relative;margin-bottom:.9rem;border-radius:12px;padding:.8rem 1rem;border:2px solid var(--linea);background:#0d1117}
 #app0 .salto::before{content:"";position:absolute;left:calc(-1.1rem - 3px - 7px);top:1rem;width:14px;height:14px;border-radius:50%;background:var(--gris);border:3px solid var(--fondo)}
@@ -146,7 +146,7 @@
 #app0 .et-origen{background:var(--gris);color:#0d1117}
 #app0 .delta{font-size:.72rem;color:var(--tenue);margin:.2rem 0 .7rem .2rem}
 #app0 .delta.lento{color:var(--ambar);font-weight:700}/* ====== Banderas y explicaciones ====== */
-#app0 #banderas{display:none}
+#app0 #app0-banderas{display:none}
 #app0 .bandera{display:flex;gap:.7rem;align-items:flex-start;border-radius:10px;padding:.75rem 1rem;margin-top:.6rem;font-size:.9rem;border:2px solid}
 #app0 .bandera .icono{flex-shrink:0;font-weight:800}
 #app0 .b-rojo{background:var(--rojo-suave);border-color:var(--rojo);color:#ffa198}
@@ -160,7 +160,7 @@
 #app0 details[open] summary{border-bottom:1px solid var(--linea)}
 #app0 details .cuerpo{padding:.7rem .9rem;font-size:.85rem;line-height:1.5;color:#adbac7}
 #app0 details .cuerpo b{color:#e6edf3}
-#app0 #otrosDatos{display:none}
+#app0 #app0-otrosDatos{display:none}
 #app0 .fila-dato{display:flex;gap:.6rem;padding:.45rem 0;border-bottom:1px dashed var(--linea);font-size:.85rem}
 #app0 .fila-dato:last-child{border-bottom:none}
 #app0 .fila-dato .k{flex:0 0 130px;font-weight:700;color:var(--tenue)}
@@ -214,7 +214,7 @@
 #app1 details .cuerpo{padding:.7rem .9rem;font-size:.85rem;line-height:1.55;color:#adbac7}
 #app1 details .cuerpo b{color:#e6edf3}
 #app1 details .cuerpo code{font-family:var(--mono);background:#010409;border:1px solid var(--linea);border-radius:4px;padding:.05rem .35rem;font-size:.8rem;color:var(--verde)}/* Cadena de saltos */
-#app1 #resultado{display:none}
+#app1 #app1-resultado{display:none}
 #app1 .salto{border:2px solid var(--linea);border-radius:12px;padding:.95rem 1rem;background:#0d1117;position:relative}
 #app1 .salto.acortador{border-color:var(--violeta);background:var(--violeta-suave)}
 #app1 .salto.final-ok{border-color:var(--verde);background:var(--verde-suave)}
@@ -269,8 +269,8 @@
 #app2 textarea:focus{outline:2px solid var(--verde);outline-offset:1px}
 #app2 .botones{display:flex;gap:.6rem;margin-top:.8rem;flex-wrap:wrap}
 #app2 button{font-family:var(--mono);font-size:.85rem;letter-spacing:.05em;padding:.6rem 1.2rem;border-radius:4px;cursor:pointer;border:1px solid var(--linea)}
-#app2 #btnAnalizar{background:var(--verde);color:#0d1117;border-color:var(--verde);font-weight:700}
-#app2 #btnAnalizar:hover{background:#4fd162}
+#app2 #app2-btnAnalizar{background:var(--verde);color:#0d1117;border-color:var(--verde);font-weight:700}
+#app2 #app2-btnAnalizar:hover{background:#4fd162}
 #app2 .btn-secundario{background:transparent;color:var(--tinta)}
 #app2 .btn-secundario:hover{background:var(--gris-suave,#21262d);border-color:var(--verde)}
 #app2 button:focus-visible{outline:3px solid var(--verde);outline-offset:2px}/* Marcas personalizadas */
@@ -281,7 +281,7 @@
 #app2 .chip{font-family:var(--mono);font-size:.78rem;background:var(--violeta-suave);border:1px solid var(--violeta);color:var(--violeta);border-radius:12px;padding:.2rem .3rem .2rem .7rem;display:flex;align-items:center;gap:.3rem}
 #app2 .chip button{border:none;background:none;color:var(--violeta);font-size:.9rem;padding:0 .3rem;cursor:pointer}
 #app2 .nota-mini{font-size:.75rem;color:var(--tenue);font-family:var(--mono);margin-top:.5rem}
-#app2 #medidor{display:none}
+#app2 #app2-medidor{display:none}
 #app2 .score-fila{display:flex;align-items:baseline;gap:1rem;flex-wrap:wrap}
 #app2 .score-num{font-family:var(--mono);font-size:3rem;font-weight:700;line-height:1}
 #app2 .score-nivel{font-family:var(--mono);font-size:.95rem;letter-spacing:.1em;text-transform:uppercase}
@@ -306,7 +306,7 @@
 #app2 .veredicto strong{font-size:1.05rem;display:block;margin-bottom:.3rem}
 #app2 .veredicto span{font-size:.85rem;display:block}
 #app2 .veredicto ul{font-size:.85rem;margin:.4rem 0 0 1.2rem}
-#app2 #bloqueDominio{display:none}
+#app2 #app2-bloqueDominio{display:none}
 #app2 .dominio-linea{font-family:var(--mono);font-size:1.05rem;word-break:break-all;padding:.6rem .8rem;background:#0d1117;border:1px dashed var(--linea);border-radius:4px;color:#e6edf3}
 #app2 .dominio-linea .sub{color:var(--tenue)}
 #app2 .dominio-linea .efectivo{color:var(--rojo);font-weight:700;text-decoration:underline}
@@ -326,13 +326,13 @@
 #app2 .celda.idn{background:var(--ambar-suave);border-color:var(--ambar)}
 #app2 .celda.idn .car, #app2 .celda.idn .scr{color:var(--ambar)}
 #app2 .celda.sep{opacity:.55}
-#app2 #bloqueSenales{display:none}
+#app2 #app2-bloqueSenales{display:none}
 #app2 .senal{display:flex;gap:.8rem;align-items:flex-start;border-left:4px solid var(--rojo);background:var(--rojo-suave);padding:.7rem .9rem;border-radius:0 4px 4px 0;margin-top:.7rem;font-size:.92rem}
 #app2 .senal.s-media{border-color:var(--ambar);background:var(--ambar-suave)}
 #app2 .senal.s-invisible{border-color:var(--violeta);background:var(--violeta-suave)}
 #app2 .senal .puntos{font-family:var(--mono);font-weight:700;flex-shrink:0;min-width:3.2rem;text-align:right}
 #app2 .senal code{font-family:var(--mono);background:#010409;padding:.05rem .35rem;border-radius:3px;border:1px solid var(--linea);color:var(--verde)}
-#app2 #avisoCopiado{display:none;font-family:var(--mono);font-size:.78rem;color:var(--verde);margin-top:.5rem}
+#app2 #app2-avisoCopiado{display:none;font-family:var(--mono);font-size:.78rem;color:var(--verde);margin-top:.5rem}
 #app2 footer{margin-top:2rem;font-size:.78rem;color:var(--tenue);font-family:var(--mono);text-align:center}
 
 
@@ -374,7 +374,7 @@
 #app3 button:focus-visible{outline:3px solid var(--verde);outline-offset:2px}
 #app3 .ejemplos{margin-top:1rem;font-size:.8rem;color:var(--tenue);text-align:center}
 #app3 .ejemplos b{display:block;margin-bottom:.4rem;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--tenue)}/* Veredicto grande */
-#app3 #resultado{display:none}
+#app3 #app3-resultado{display:none}
 #app3 .veredicto{display:flex;align-items:center;gap:1rem;border-radius:14px;padding:1.1rem 1.2rem;border:2px solid;margin-bottom:1rem}
 #app3 .veredicto .circulo{width:48px;height:48px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.6rem;color:#0d1117;font-weight:800}
 #app3 .veredicto .txt strong{display:block;font-size:1.1rem;line-height:1.2}
@@ -501,20 +501,20 @@
   </header>
 
   <section class="panel">
-    <label for="entrada">Cabeceras del correo</label>
-    <textarea id="entrada" spellcheck="false" placeholder="Pega aquí todo el texto de las cabeceras…"></textarea>
+    <label for="app0-entrada">Cabeceras del correo</label>
+    <textarea id="app0-entrada" spellcheck="false" placeholder="Pega aquí todo el texto de las cabeceras…"></textarea>
     <div class="botones">
-      <button id="btnAnalizar">Analizar cabeceras</button>
-      <button id="btnEjemplo" class="btn-sec">Cargar ejemplo real</button>
-      <button id="btnLimpiar" class="btn-sec">Limpiar</button>
+      <button id="app0-btnAnalizar">Analizar cabeceras</button>
+      <button id="app0-btnEjemplo" class="btn-sec">Cargar ejemplo real</button>
+      <button id="app0-btnLimpiar" class="btn-sec">Limpiar</button>
     </div>
   </section>
 
   <!-- Semáforos de autenticación -->
-  <section id="resumen" class="panel">
-    <label id="tituloSemaforos">Comprobaciones antifraude · veredicto de tu proveedor</label>
-    <div id="semaforos" class="semaforos"></div>
-    <div id="veredictoGlobal"></div>
+  <section id="app0-resumen" class="panel">
+    <label id="app0-tituloSemaforos">Comprobaciones antifraude · veredicto de tu proveedor</label>
+    <div id="app0-semaforos" class="semaforos"></div>
+    <div id="app0-veredictoGlobal"></div>
     <details>
       <summary>¿Qué significan SPF, DKIM y DMARC?</summary>
       <div class="cuerpo">
@@ -527,23 +527,23 @@
   </section>
 
   <!-- Cara a cara de remitentes -->
-  <section id="remitentes" class="panel">
+  <section id="app0-remitentes" class="panel">
     <label>¿Quién dice ser vs. quién es? · el cara a cara de remitentes</label>
     <div class="cara-a-cara">
       <div class="tarjeta-rem">
         <h3>Lo que TÚ ves (From)</h3>
-        <div id="fromDir" class="dir">—</div>
-        <div class="dom">Dominio: <span id="fromDom">—</span></div>
-        <div id="fromRecibido" class="dom" style="display:none"></div>
+        <div id="app0-fromDir" class="dir">—</div>
+        <div class="dom">Dominio: <span id="app0-fromDom">—</span></div>
+        <div id="app0-fromRecibido" class="dom" style="display:none"></div>
       </div>
       <div class="tarjeta-rem">
         <h3>Remitente técnico (Return-Path)</h3>
-        <div id="rpDir" class="dir">—</div>
-        <div class="dom">Dominio: <span id="rpDom">—</span></div>
+        <div id="app0-rpDir" class="dir">—</div>
+        <div class="dom">Dominio: <span id="app0-rpDom">—</span></div>
       </div>
     </div>
-    <div id="franjaRemitentes"></div>
-    <div id="replyTo"></div>
+    <div id="app0-franjaRemitentes"></div>
+    <div id="app0-replyTo"></div>
     <details>
       <summary>¿Por qué hay dos remitentes?</summary>
       <div class="cuerpo">
@@ -553,9 +553,9 @@
   </section>
 
   <!-- Línea de tiempo -->
-  <section id="viaje" class="panel">
+  <section id="app0-viaje" class="panel">
     <label>El viaje del correo · de abajo (origen) a arriba (tu buzón)</label>
-    <div id="tiempo" class="tiempo"></div>
+    <div id="app0-tiempo" class="tiempo"></div>
     <details>
       <summary>¿Cómo leer este viaje y por qué unos saltos son de fiar y otros no?</summary>
       <div class="cuerpo">
@@ -565,15 +565,15 @@
   </section>
 
   <!-- Banderas -->
-  <section id="banderas" class="panel">
+  <section id="app0-banderas" class="panel">
     <label>Señales y observaciones</label>
-    <div id="listaBanderas"></div>
+    <div id="app0-listaBanderas"></div>
   </section>
 
   <!-- Otros datos -->
-  <section id="otrosDatos" class="panel">
+  <section id="app0-otrosDatos" class="panel">
     <label>Ficha del mensaje</label>
-    <div id="ficha"></div>
+    <div id="app0-ficha"></div>
   </section>
 
   <footer>Herramienta educativa · Todo el análisis ocurre en tu navegador; nada se envía a internet.</footer>
@@ -590,10 +590,10 @@
   <!-- PASO 1: generar el comando -->
   <section class="panel">
     <h2><span class="paso-num">1</span> Genera tu comando</h2>
-    <label for="urlCorta">Enlace acortado (no lo abras, solo cópialo aquí)</label>
-    <input type="text" id="urlCorta" placeholder="https://bit.ly/xxxxx" spellcheck="false" autocomplete="off">
-    <div id="cajaComando" style="display:none">
-      <div class="comando"><span id="txtComando"></span><button class="copiar" id="btnCopiarCmd">Copiar</button></div>
+    <label for="app1-urlCorta">Enlace acortado (no lo abras, solo cópialo aquí)</label>
+    <input type="text" id="app1-urlCorta" placeholder="https://bit.ly/xxxxx" spellcheck="false" autocomplete="off">
+    <div id="app1-cajaComando" style="display:none">
+      <div class="comando"><span id="app1-txtComando"></span><button class="copiar" id="app1-btnCopiarCmd">Copiar</button></div>
       <div class="aviso-priv"><span class="ic">⚠</span><span><b>Antes de ejecutarlo, entiende qué implica:</b> este comando CONTACTA con los servidores de la cadena. El acortador —y el destino final— verán tu IP y sabrán que alguien comprobó el enlace. Con <code>-I</code> solo pedimos cabeceras (no descargamos la página), pero el contacto existe. Si el enlace te llegó en un ataque dirigido a ti personalmente, no lo expandas desde tu red: usa un servicio intermedio como <code>urlscan.io</code> (que lo visita él por ti, a cambio de que el enlace quede en su base pública).</span></div>
     </div>
     <details>
@@ -615,19 +615,19 @@
   <!-- PASO 2: pegar la salida -->
   <section class="panel">
     <h2><span class="paso-num">2</span> Pega aquí lo que devolvió curl</h2>
-    <textarea id="salida" spellcheck="false" placeholder="HTTP/2 301&#10;location: https://...&#10;..."></textarea>
+    <textarea id="app1-salida" spellcheck="false" placeholder="HTTP/2 301&#10;location: https://...&#10;..."></textarea>
     <div class="botones">
-      <button id="btnAnalizar" class="btn-pri">Analizar la cadena</button>
-      <button id="btnEjemplo" class="btn-sec">Cargar ejemplo</button>
-      <button id="btnLimpiar" class="btn-sec">Limpiar</button>
+      <button id="app1-btnAnalizar" class="btn-pri">Analizar la cadena</button>
+      <button id="app1-btnEjemplo" class="btn-sec">Cargar ejemplo</button>
+      <button id="app1-btnLimpiar" class="btn-sec">Limpiar</button>
     </div>
   </section>
 
   <!-- PASO 3: resultado -->
-  <section id="resultado" class="panel">
+  <section id="app1-resultado" class="panel">
     <h2><span class="paso-num">3</span> El recorrido del enlace</h2>
-    <div id="cadena"></div>
-    <div id="banderas"></div>
+    <div id="app1-cadena"></div>
+    <div id="app1-banderas"></div>
     <details>
       <summary>¿Qué significan los códigos 301, 302, 307…?</summary>
       <div class="cuerpo">
@@ -653,52 +653,52 @@
   </header>
 
   <section class="panel">
-    <label for="entrada">URL a analizar</label>
-    <textarea id="entrada" spellcheck="false" placeholder="Ejemplos: google.com/url?q=http://evil.ru · payapl.com · bit.ly/x7K2m"></textarea>
+    <label for="app2-entrada">URL a analizar</label>
+    <textarea id="app2-entrada" spellcheck="false" placeholder="Ejemplos: google.com/url?q=http://evil.ru · payapl.com · bit.ly/x7K2m"></textarea>
     <div class="botones">
-      <button id="btnAnalizar">Analizar URL</button>
-      <button id="btnLimpiar" class="btn-secundario">Limpiar</button>
-      <button id="btnCopiar" class="btn-secundario" style="display:none">Copiar informe</button>
+      <button id="app2-btnAnalizar">Analizar URL</button>
+      <button id="app2-btnLimpiar" class="btn-secundario">Limpiar</button>
+      <button id="app2-btnCopiar" class="btn-secundario" style="display:none">Copiar informe</button>
     </div>
-    <div id="avisoCopiado">Informe copiado al portapapeles.</div>
+    <div id="app2-avisoCopiado">Informe copiado al portapapeles.</div>
   </section>
 
   <section class="panel">
-    <label for="marcaNueva">Marcas propias a vigilar (tu empresa, tu banco, tu universidad…)</label>
+    <label for="app2-marcaNueva">Marcas propias a vigilar (tu empresa, tu banco, tu universidad…)</label>
     <div class="marcas-fila">
-      <input id="marcaNueva" type="text" placeholder="ej: miempresa" autocomplete="off">
-      <button id="btnMarca" class="btn-secundario">Añadir</button>
+      <input id="app2-marcaNueva" type="text" placeholder="ej: miempresa" autocomplete="off">
+      <button id="app2-btnMarca" class="btn-secundario">Añadir</button>
     </div>
-    <div id="chips" class="chips"></div>
+    <div id="app2-chips" class="chips"></div>
     <div class="nota-mini">Se vigilan junto a las ~70 marcas incorporadas. La lista dura mientras la página esté abierta; se vacía al recargar.</div>
   </section>
 
-  <section id="medidor" class="panel">
+  <section id="app2-medidor" class="panel">
     <label>Puntuación de riesgo</label>
     <div class="score-fila">
-      <div id="scoreNum" class="score-num">0</div>
-      <div id="scoreNivel" class="score-nivel"></div>
+      <div id="app2-scoreNum" class="score-num">0</div>
+      <div id="app2-scoreNivel" class="score-nivel"></div>
     </div>
-    <div class="barra-fondo"><div id="scoreBarra" class="barra-relleno"></div></div>
+    <div class="barra-fondo"><div id="app2-scoreBarra" class="barra-relleno"></div></div>
   </section>
 
-  <div id="veredicto" class="veredicto" role="alert"></div>
+  <div id="app2-veredicto" class="veredicto" role="alert"></div>
 
-  <section id="bloqueDominio" class="panel">
+  <section id="app2-bloqueDominio" class="panel">
     <label>Dominio analizado · el dominio real está subrayado</label>
-    <div id="dominio" class="dominio-linea"></div>
-    <div id="explicaEfectivo" class="dato"></div>
-    <div id="punycode" class="dato"></div>
+    <div id="app2-dominio" class="dominio-linea"></div>
+    <div id="app2-explicaEfectivo" class="dato"></div>
+    <div id="app2-punycode" class="dato"></div>
     <label style="margin-top:1rem">Así lo mostraría la barra de tu navegador</label>
-    <div class="barra-navegador"><span id="vistaNavegador"></span></div>
-    <div id="notaNavegador" class="dato"></div>
+    <div class="barra-navegador"><span id="app2-vistaNavegador"></span></div>
+    <div id="app2-notaNavegador" class="dato"></div>
     <div class="leccion-candado">Recuerda: el candado 🔒 del navegador solo certifica que la conexión va cifrada (HTTPS), NO que el sitio sea legítimo. La mayoría del phishing actual usa HTTPS válido.</div>
-    <div id="rejilla" class="rejilla"></div>
+    <div id="app2-rejilla" class="rejilla"></div>
   </section>
 
-  <section id="bloqueSenales" class="panel">
+  <section id="app2-bloqueSenales" class="panel">
     <label>Señales detectadas y puntos que aporta cada una</label>
-    <div id="senales"></div>
+    <div id="app2-senales"></div>
   </section>
 
   <footer>Herramienta educativa · El análisis ocurre solo en tu navegador, no se envía nada a internet.</footer>
@@ -714,12 +714,12 @@
 
   <section class="panel">
     <label class="tit">Elige un archivo (no se sube a ningún sitio: se lee en tu móvil)</label>
-    <div class="dropzone" id="dropzone">
+    <div class="dropzone" id="app3-dropzone">
       <span class="ic">📄</span>
       <span class="grande">Toca para elegir un archivo</span>
       <span class="chico">o arrástralo aquí · se leen solo los primeros bytes</span>
     </div>
-    <input type="file" id="fileInput" accept="*/*">
+    <input type="file" id="app3-fileInput" accept="*/*">
     <div class="ejemplos">
       <b>¿Sin archivo a mano? Prueba estos casos</b>
       <div class="botones">
@@ -735,27 +735,27 @@
     </div>
   </section>
 
-  <section id="resultado" class="panel">
-    <div id="veredicto"></div>
+  <section id="app3-resultado" class="panel">
+    <div id="app3-veredicto"></div>
     <div class="comparativa">
-      <div class="tarjeta" id="tarjDice">
+      <div class="tarjeta" id="app3-tarjDice">
         <h3>Dice ser (por su nombre)</h3>
-        <div class="val" id="valDice">—</div>
+        <div class="val" id="app3-valDice">—</div>
       </div>
-      <div class="tarjeta" id="tarjEs">
+      <div class="tarjeta" id="app3-tarjEs">
         <h3>Es en realidad (por sus bytes)</h3>
-        <div class="val" id="valEs">—</div>
+        <div class="val" id="app3-valEs">—</div>
       </div>
     </div>
 
-    <div id="comparaFirma" class="compara-firma"></div>
-    <div id="avisos" style="display:none"></div>
+    <div id="app3-comparaFirma" class="compara-firma"></div>
+    <div id="app3-avisos" style="display:none"></div>
 
     <label class="tit">Los bytes del archivo, en crudo</label>
-    <div class="hexwrap"><table class="hex" id="hexTabla"></table></div>
+    <div class="hexwrap"><table class="hex" id="app3-hexTabla"></table></div>
     <div class="leyenda"><span class="muestra"></span> resaltados: los magic bytes que identifican el tipo real</div>
 
-    <div id="fichaFila" style="margin-top:1.1rem"></div>
+    <div id="app3-fichaFila" style="margin-top:1.1rem"></div>
 
     <details>
       <summary>¿Qué son los magic bytes y qué firmas conoce esta app?</summary>
@@ -834,13 +834,21 @@
 
 <script>
 (function(){
-  /* 'document' falso: solo ve dentro de #app0, asi los IDs repetidos
-     entre herramientas no se pisan y el codigo original no cambia. */
+  /* 'document' falso: solo ve dentro de #app0. En el documento fundido los IDs
+     llevan el prefijo app0- (no hay repetidos); el codigo original sigue pidiendo
+     getElementById("x") y aqui se traduce. El codigo original no cambia. */
   var __raiz = window.document.getElementById("app0");
+  var __ids = ["banderas", "btnAnalizar", "btnEjemplo", "btnLimpiar", "entrada", "ficha", "franjaRemitentes", "fromDir", "fromDom", "fromRecibido", "listaBanderas", "otrosDatos", "remitentes", "replyTo", "resumen", "rpDir", "rpDom", "semaforos", "tiempo", "tituloSemaforos", "veredictoGlobal", "viaje"];
+  var __pref = "app0-";
+  function __sel(s){
+    return String(s).replace(/#([A-Za-z_][\w-]*)(?![\w-])/g, function(t, id){
+      return __ids.indexOf(id) >= 0 ? "#" + __pref + id : t; });
+  }
   var document = {
-    getElementById   : function(id){ return __raiz.querySelector("#" + id); },
-    querySelector    : function(s){ return __raiz.querySelector(s); },
-    querySelectorAll : function(s){ return __raiz.querySelectorAll(s); },
+    getElementById   : function(id){ var e = window.document.getElementById(__pref + id);
+                                     return e && __raiz.contains(e) ? e : null; },
+    querySelector    : function(s){ return __raiz.querySelector(__sel(s)); },
+    querySelectorAll : function(s){ return __raiz.querySelectorAll(__sel(s)); },
     createElement    : function(t){ return window.document.createElement(t); },
     createTextNode   : function(t){ return window.document.createTextNode(t); },
     execCommand      : function(){ return window.document.execCommand.apply(window.document, arguments); },
@@ -1505,13 +1513,21 @@ document.getElementById("btnLimpiar").addEventListener("click", ()=>{
 </script>
 <script>
 (function(){
-  /* 'document' falso: solo ve dentro de #app1, asi los IDs repetidos
-     entre herramientas no se pisan y el codigo original no cambia. */
+  /* 'document' falso: solo ve dentro de #app1. En el documento fundido los IDs
+     llevan el prefijo app1- (no hay repetidos); el codigo original sigue pidiendo
+     getElementById("x") y aqui se traduce. El codigo original no cambia. */
   var __raiz = window.document.getElementById("app1");
+  var __ids = ["banderas", "btnAnalizar", "btnCopiarCmd", "btnEjemplo", "btnLimpiar", "cadena", "cajaComando", "resultado", "salida", "txtComando", "urlCorta"];
+  var __pref = "app1-";
+  function __sel(s){
+    return String(s).replace(/#([A-Za-z_][\w-]*)(?![\w-])/g, function(t, id){
+      return __ids.indexOf(id) >= 0 ? "#" + __pref + id : t; });
+  }
   var document = {
-    getElementById   : function(id){ return __raiz.querySelector("#" + id); },
-    querySelector    : function(s){ return __raiz.querySelector(s); },
-    querySelectorAll : function(s){ return __raiz.querySelectorAll(s); },
+    getElementById   : function(id){ var e = window.document.getElementById(__pref + id);
+                                     return e && __raiz.contains(e) ? e : null; },
+    querySelector    : function(s){ return __raiz.querySelector(__sel(s)); },
+    querySelectorAll : function(s){ return __raiz.querySelectorAll(__sel(s)); },
     createElement    : function(t){ return window.document.createElement(t); },
     createTextNode   : function(t){ return window.document.createTextNode(t); },
     execCommand      : function(){ return window.document.execCommand.apply(window.document, arguments); },
@@ -1814,13 +1830,21 @@ content-type: text/html`;
 </script>
 <script>
 (function(){
-  /* 'document' falso: solo ve dentro de #app2, asi los IDs repetidos
-     entre herramientas no se pisan y el codigo original no cambia. */
+  /* 'document' falso: solo ve dentro de #app2. En el documento fundido los IDs
+     llevan el prefijo app2- (no hay repetidos); el codigo original sigue pidiendo
+     getElementById("x") y aqui se traduce. El codigo original no cambia. */
   var __raiz = window.document.getElementById("app2");
+  var __ids = ["avisoCopiado", "bloqueDominio", "bloqueSenales", "btnAnalizar", "btnCopiar", "btnLimpiar", "btnMarca", "chips", "dominio", "entrada", "explicaEfectivo", "marcaNueva", "medidor", "notaNavegador", "punycode", "rejilla", "scoreBarra", "scoreNivel", "scoreNum", "senales", "veredicto", "vistaNavegador"];
+  var __pref = "app2-";
+  function __sel(s){
+    return String(s).replace(/#([A-Za-z_][\w-]*)(?![\w-])/g, function(t, id){
+      return __ids.indexOf(id) >= 0 ? "#" + __pref + id : t; });
+  }
   var document = {
-    getElementById   : function(id){ return __raiz.querySelector("#" + id); },
-    querySelector    : function(s){ return __raiz.querySelector(s); },
-    querySelectorAll : function(s){ return __raiz.querySelectorAll(s); },
+    getElementById   : function(id){ var e = window.document.getElementById(__pref + id);
+                                     return e && __raiz.contains(e) ? e : null; },
+    querySelector    : function(s){ return __raiz.querySelector(__sel(s)); },
+    querySelectorAll : function(s){ return __raiz.querySelectorAll(__sel(s)); },
     createElement    : function(t){ return window.document.createElement(t); },
     createTextNode   : function(t){ return window.document.createTextNode(t); },
     execCommand      : function(){ return window.document.execCommand.apply(window.document, arguments); },
@@ -2746,13 +2770,21 @@ document.getElementById("entrada").addEventListener("keydown", e=>{
 </script>
 <script>
 (function(){
-  /* 'document' falso: solo ve dentro de #app3, asi los IDs repetidos
-     entre herramientas no se pisan y el codigo original no cambia. */
+  /* 'document' falso: solo ve dentro de #app3. En el documento fundido los IDs
+     llevan el prefijo app3- (no hay repetidos); el codigo original sigue pidiendo
+     getElementById("x") y aqui se traduce. El codigo original no cambia. */
   var __raiz = window.document.getElementById("app3");
+  var __ids = ["avisos", "comparaFirma", "dropzone", "fichaFila", "fileInput", "hexTabla", "resultado", "tarjDice", "tarjEs", "valDice", "valEs", "veredicto"];
+  var __pref = "app3-";
+  function __sel(s){
+    return String(s).replace(/#([A-Za-z_][\w-]*)(?![\w-])/g, function(t, id){
+      return __ids.indexOf(id) >= 0 ? "#" + __pref + id : t; });
+  }
   var document = {
-    getElementById   : function(id){ return __raiz.querySelector("#" + id); },
-    querySelector    : function(s){ return __raiz.querySelector(s); },
-    querySelectorAll : function(s){ return __raiz.querySelectorAll(s); },
+    getElementById   : function(id){ var e = window.document.getElementById(__pref + id);
+                                     return e && __raiz.contains(e) ? e : null; },
+    querySelector    : function(s){ return __raiz.querySelector(__sel(s)); },
+    querySelectorAll : function(s){ return __raiz.querySelectorAll(__sel(s)); },
     createElement    : function(t){ return window.document.createElement(t); },
     createTextNode   : function(t){ return window.document.createTextNode(t); },
     execCommand      : function(){ return window.document.execCommand.apply(window.document, arguments); },

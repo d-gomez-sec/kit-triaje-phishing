@@ -127,6 +127,55 @@ class LanzadorAcotado(unittest.TestCase):
         self.assertEqual(p.fuera, []); self.assertEqual(p.sin_destino, [])
 
 
+class IdsUnicos(unittest.TestCase):
+    """A2: en el documento fundido no hay IDs repetidos, y cada referencia a un ID
+    (label for, aria-*, selector CSS #x) apunta a uno de SU herramienta."""
+    @classmethod
+    def setUpClass(cls):
+        class P(HTMLParser):
+            def __init__(self):
+                super().__init__(); self.pila = []; self.ids = []; self.refs = []
+            def handle_starttag(self, tag, attrs):
+                a = dict(attrs)
+                if tag == "section" and (a.get("class") or "").startswith("pane"):
+                    self.pila.append(a.get("id"))
+                sec = self.pila[-1] if self.pila else None
+                if "id" in a:
+                    self.ids.append((a["id"], sec))
+                for k in kit.ATRIBUTOS_REF:
+                    for v in (a.get(k) or "").split():
+                        self.refs.append((k, v, sec))
+            def handle_endtag(self, tag):
+                if tag == "section" and self.pila:
+                    self.pila.pop()
+        cls.doc = kit.generar_documento()
+        cls.p = P(); cls.p.feed(cls.doc)
+
+    def test_sin_ids_repetidos(self):
+        vistos = [i for i, _ in self.p.ids]
+        self.assertEqual(sorted({i for i in vistos if vistos.count(i) > 1}), [])
+
+    def test_las_referencias_apuntan_a_su_herramienta(self):
+        donde = dict(self.p.ids)
+        for k, v, sec in self.p.refs:
+            self.assertIn(v, donde, "%s=%s no existe" % (k, v))
+            self.assertEqual(donde[v], sec, "%s=%s de %s apunta a %s" % (k, v, sec, donde[v]))
+
+    def test_selectores_css_de_id_existen(self):
+        donde = dict(self.p.ids)
+        css = "\n".join(re.findall(r"<style>(.*?)</style>", self.doc, re.S))
+        css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+        for sel in re.findall(r"([^{}]+)\{", css):
+            if sel.strip().startswith("@"):
+                continue
+            for i in re.findall(r"#([A-Za-z_][\w-]*)", sel):
+                self.assertIn(i, donde, "selector %r usa #%s, que no existe" % (sel.strip(), i))
+
+    def test_el_document_acotado_traduce_los_ids(self):
+        # El código original sigue pidiendo getElementById("x"); la cabecera debe traducirlo.
+        self.assertIn('window.document.getElementById(__pref + id)', self.doc)
+        self.assertEqual(self.doc.count('var __pref = "app'), len(kit.APPS))
+
 class ArtefactoCompleto(unittest.TestCase):
     """El index.html versionado es, byte a byte, lo que genera construir_kit.py.
     Se genera en memoria: el test no escribe en el árbol."""

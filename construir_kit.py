@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 """Funde las 4 herramientas en un solo HTML (sin iframes).
    CSS: cada regla se limita a #appN. JS: cada script en una IIFE con
-   un 'document' acotado a su contenedor. No se toca el codigo original."""
+   un 'document' acotado a su contenedor. IDs: prefijo appN- en el HTML,
+   el CSS y las referencias (sin repetidos). No se toca el codigo original."""
+import json
 import re, os, io
 
 DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "herramientas")
@@ -64,10 +66,18 @@ def partir_selectores(sel):
     partes.append("".join(actual))
     return partes
 
-def ambito_selector(sel, amb):
+def renombrar_ids_selector(sel, ids, pref):
+    """#x -> #<pref>x solo para los IDs de la herramienta (no toca [atributos] ni colores)."""
+    if not ids:
+        return sel
+    return re.sub(r"#([A-Za-z_][\w-]*)(?![\w-])",
+                  lambda m: "#" + pref + m.group(1) if m.group(1) in ids else m.group(0), sel)
+
+def ambito_selector(sel, amb, ids=(), pref=""):
     # Un comentario pegado al selector impedia reconocerlo: se extrae y se repone.
     comentarios = "".join(re.findall(r"/\*.*?\*/", sel, re.S))
     sel = re.sub(r"/\*.*?\*/", "", sel, flags=re.S)
+    sel = renombrar_ids_selector(sel, ids, pref)
     fuera = []
     for p in [x.strip() for x in partir_selectores(sel)]:
         if not p:
@@ -84,7 +94,7 @@ def ambito_selector(sel, amb):
             fuera.append(amb + " " + p)
     return comentarios + "\n" + ", ".join(fuera)
 
-def ambito_css(css, amb):
+def ambito_css(css, amb, ids=(), pref=""):
     salida, i, n = [], 0, len(css)
     corte = re.compile(r"[{};]")
     while i < n:
@@ -108,24 +118,53 @@ def ambito_css(css, amb):
             if limpio.startswith("@"):
                 arroba = limpio.split()[0].lower()
                 if arroba in ("@media", "@supports", "@layer", "@document"):
-                    salida.append(sel + "{" + ambito_css(cuerpo, amb) + "}")
+                    salida.append(sel + "{" + ambito_css(cuerpo, amb, ids, pref) + "}")
                 else:
                     salida.append(sel + "{" + cuerpo + "}")
             else:
-                salida.append(ambito_selector(sel, amb) + "{" + cuerpo + "}")
+                salida.append(ambito_selector(sel, amb, ids, pref) + "{" + cuerpo + "}")
             i = j
         else:
             salida.append(css[i:m.end()]); i = m.end()
     return "".join(salida)
 
+# Atributos que apuntan a un ID: se renombran junto con el id.
+ATRIBUTOS_REF = ("for", "aria-labelledby", "aria-describedby", "aria-controls", "aria-owns",
+                 "aria-activedescendant", "aria-errormessage", "aria-details", "aria-flowto", "list", "form")
+
+def ids_de(body):
+    return set(re.findall(r'\sid\s*=\s*["\']([^"\']+)["\']', body))
+
+def renombrar_ids_html(body, ids, pref):
+    """id="x" -> id="<pref>x", y lo mismo en for, aria-*, href="#x" que apunten a ellos.
+    Así el documento fundido no tiene IDs repetidos (los label y aria siguen funcionando)."""
+    def cambia_lista(v):
+        return " ".join(pref + t if t in ids else t for t in v.split())
+    body = re.sub(r'(\sid\s*=\s*["\'])([^"\']+)(["\'])',
+                  lambda m: m.group(1) + pref + m.group(2) + m.group(3), body)
+    atr = "|".join(re.escape(a) for a in ATRIBUTOS_REF)
+    body = re.sub(r'(\s(?:%s)\s*=\s*["\'])([^"\']*)(["\'])' % atr,
+                  lambda m: m.group(1) + cambia_lista(m.group(2)) + m.group(3), body)
+    body = re.sub(r'(\shref\s*=\s*["\']#)([^"\']+)(["\'])',
+                  lambda m: m.group(1) + (pref + m.group(2) if m.group(2) in ids else m.group(2)) + m.group(3), body)
+    return body
+
 CABECERA_JS = """(function(){
-  /* 'document' falso: solo ve dentro de #%(amb)s, asi los IDs repetidos
-     entre herramientas no se pisan y el codigo original no cambia. */
+  /* 'document' falso: solo ve dentro de #%(amb)s. En el documento fundido los IDs
+     llevan el prefijo %(pref)s (no hay repetidos); el codigo original sigue pidiendo
+     getElementById("x") y aqui se traduce. El codigo original no cambia. */
   var __raiz = window.document.getElementById("%(amb)s");
+  var __ids = %(ids)s;
+  var __pref = "%(pref)s";
+  function __sel(s){
+    return String(s).replace(/#([A-Za-z_][\\w-]*)(?![\\w-])/g, function(t, id){
+      return __ids.indexOf(id) >= 0 ? "#" + __pref + id : t; });
+  }
   var document = {
-    getElementById   : function(id){ return __raiz.querySelector("#" + id); },
-    querySelector    : function(s){ return __raiz.querySelector(s); },
-    querySelectorAll : function(s){ return __raiz.querySelectorAll(s); },
+    getElementById   : function(id){ var e = window.document.getElementById(__pref + id);
+                                     return e && __raiz.contains(e) ? e : null; },
+    querySelector    : function(s){ return __raiz.querySelector(__sel(s)); },
+    querySelectorAll : function(s){ return __raiz.querySelectorAll(__sel(s)); },
     createElement    : function(t){ return window.document.createElement(t); },
     createTextNode   : function(t){ return window.document.createTextNode(t); },
     execCommand      : function(){ return window.document.execCommand.apply(window.document, arguments); },
@@ -144,9 +183,11 @@ def trocear_herramientas():
       with io.open(os.path.join(DIR, arch), encoding="utf-8") as f:
           txt = f.read()
       st, bd, sc = trocear(txt)
-      estilos.append("/* ===== %s ===== */\n%s" % (nombre, ambito_css(st, "#" + amb)))
-      cuerpos.append('<section class="pane" id="%s">\n%s\n</section>' % (amb, bd.strip()))
-      guiones.append((CABECERA_JS % {"amb": amb}) + sc + PIE_JS)
+      pref = amb + "-"
+      ids = ids_de(bd)
+      estilos.append("/* ===== %s ===== */\n%s" % (nombre, ambito_css(st, "#" + amb, ids, pref)))
+      cuerpos.append('<section class="pane" id="%s">\n%s\n</section>' % (amb, renombrar_ids_html(bd, ids, pref).strip()))
+      guiones.append((CABECERA_JS % {"amb": amb, "pref": pref, "ids": json.dumps(sorted(ids))}) + sc + PIE_JS)
       tarjetas.append(
           '      <button class="menu-tarjeta" data-ir="%s">\n'
           '        <span class="ic">%s</span>\n'
