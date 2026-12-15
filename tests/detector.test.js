@@ -145,3 +145,21 @@ test("CONFUSABLES: cada clave es un único carácter no ASCII que mapea a letras
   const claves = [...bloque.matchAll(/"(.)"\s*:/gu)].map(m => m[1]);
   assert.equal(claves.length, Object.keys(C).length, "claves repetidas en el código");
 });
+
+// ---- Tabla de Unicode (generada desde datos/confusables.txt) ----
+test("Unicode: imitaciones que antes no se reconocían como letra de la marca", () => {
+  for (const [u, marca] of [["ꭤpple.com", "apple"], ["ꞁinkedin.com", "linkedin"], ["шhatsapp.com", "whatsapp"]]) {
+    assert.ok(detectar(u).senales.some(h => h.includes("Suplantación") && h.includes(marca)), u);
+  }
+});
+test("typosquat: se mide también sin esqueleto (netfɩix no baja por la regla ii→u)", () => {
+  assert.equal(detectar("netfɩix.com").nivel, "RIESGO MEDIO");
+  assert.ok(detectar("netfɩix.com").senales.some(h => h.includes("distancia 1")));
+});
+test("icloud.com (la marca real) ya no da señal: el esqueleto «cl→d» la alejaba de sí misma", () => {
+  assert.equal(detectar("icloud.com").nivel, "LIMPIO");
+});
+test("IDN legítimos siguen limpios con la tabla ampliada", () => {
+  for (const u of ["españa.es", "münchen.de", "café.com", "почта.рф", "ελληνικά.gr", "straße.de", "ñandú.com"])
+    assert.equal(detectar(u).nivel, "LIMPIO", u);
+});

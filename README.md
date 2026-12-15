@@ -25,7 +25,7 @@ Se encadenan en ese orden: el sobre, el dominio, el enlace y el adjunto.
 Interpreta las cabeceras completas de un correo. Muestra semáforos de **SPF, DKIM, DMARC y ARC**, enfrenta `From` contra `Return-Path` y `Reply-To`, y dibuja la línea de tiempo de los saltos separando la zona verificable de la que no lo es. Reconoce reenviadores y servicios de alias (SimpleLogin, addy.io, Apple Private Relay y otros) para no marcar como fraude un correo legítimamente redirigido, apoyándose en `ARC-Authentication-Results` cuando existe.
 
 ### Detector de homógrafos
-Detecta dominios que suplantan marcas mediante caracteres visualmente idénticos. Implementa el **algoritmo de esqueleto de Unicode TR39** con una tabla de 165 confundibles (una muestra: 59 cirílicos, 33 griegos y el resto armenios, cheroqui, números romanos y de ancho completo), detecta caracteres invisibles, y compara contra un catálogo de marcas (globales y de España) con **distancia Damerau-Levenshtein**, combosquatting y vecindad de teclado QWERTY. Distingue un ataque real de un dominio internacionalizado legítimo, como `почта.рф`, donde el alfabeto es coherente y no hay engaño.
+Detecta dominios que suplantan marcas mediante caracteres visualmente idénticos. Implementa el **algoritmo de esqueleto de Unicode TR39** con la tabla oficial de confundibles de Unicode (las 371 entradas `MA` que pueden aparecer en un dominio, generadas desde `datos/confusables.txt` con `scripts/generar_confusables.py`) más 123 parecidos propios, detecta caracteres invisibles, y compara contra un catálogo de marcas (globales y de España) con **distancia Damerau-Levenshtein**, combosquatting y vecindad de teclado QWERTY. Distingue un ataque real de un dominio internacionalizado legítimo, como `почта.рф`, donde el alfabeto es coherente y no hay engaño.
 
 ### Expansor de enlaces
 Sigue la cadena de redirecciones de un enlace corto hasta su destino final y marca las señales de riesgo: acortador dentro de acortador, degradación a `http://`, IP cruda como destino, y distingue un bloqueo antibot (403) de una página caducada o retirada.
@@ -58,6 +58,10 @@ herramientas/             ← código fuente de cada herramienta
     expansor-acortados.html
     detector-homografos-v4.html
     verificador-archivos.html
+datos/confusables.txt     ← tabla oficial de confundibles de Unicode (sin modificar)
+scripts/                  ← generar_confusables.py: vuelca esa tabla en el detector
+tests/                    ← tests (Node y Python) que ejecuta la CI
+.github/workflows/kit.yml ← CI: drift del kit + tests
 ```
 
 **El kit es un archivo generado, no se edita a mano.** Su CSS lleva los ámbitos reescritos y su JavaScript va encapsulado: es funcional pero ilegible. Las herramientas de `herramientas/` son la fuente, y cada una funciona también por separado.
@@ -91,7 +95,7 @@ Se descartó la solución con `iframe`, más simple, porque los navegadores móv
 - **Analizador · veredicto del remitente original (ARC).** Solo se activa si tu proveedor escribe `arc.chain` en su `Authentication-Results` (Proton lo hace; Gmail no) y si el dominio que evaluó la cadena ARC coincide con el `From` visible o, con SimpleLogin, con su `X-Simplelogin-Original-From`. En la práctica: Proton como proveedor y, además, que el `From` llegue restaurado o que SimpleLogin incluya esa cabecera, que es un ajuste suyo y podría venir desactivado. En cualquier otro caso (probablemente el más frecuente) manda el veredicto de tu proveedor, y si la cadena existe se muestra en ámbar como declarada.
 - **Analizador · proveedor sin `Authentication-Results`.** Si tu proveedor no escribe ninguna, una inyectada por el remitente con el nombre de tu proveedor no se puede distinguir de una real. Está documentado como test `todo`.
 - **Analizador · proveedor que solo escribe saltos con IP.** El ancla de confianza es el primer `Received` cuyo `by` es un nombre de host; si el proveedor solo escribe IPs, ese primer nombre podría ser del atacante.
-- **Detector · confundibles.** La tabla es una muestra, no el juego completo de Unicode (`confusables.txt`): un carácter cirílico o griego que no esté en ella no se reconoce como imitación de una letra latina. Así se encontró que faltaba la palochka (`ӏ`), la "l" de `аррӏе.com`.
+- **Detector · confundibles.** La tabla sale de `confusables.txt` de Unicode, pero solo de las entradas que se parecen a **una** letra o dígito ASCII; las secuencias (como `rn` → `m`) las cubren reglas propias. Para actualizarla: sustituir `datos/confusables.txt` por la versión nueva y ejecutar `python3 scripts/generar_confusables.py`; la CI falla si la tabla del detector no coincide con el archivo.
 - **Analizador · reenviadores.** Solo cuentan los servicios de alias con fuente (comentada en el código). Con qué dominio firma DKIM cada uno al reenviar solo está comprobado para SimpleLogin (`passinbox.com`).
 
 Estas herramientas son apoyo al análisis, no un veredicto automático. Ninguna sustituye el criterio del analista.
@@ -112,3 +116,5 @@ Estas herramientas son apoyo al análisis, no un veredicto automático. Ninguna 
 ## Licencia
 
 MIT — ver [LICENSE](LICENSE).
+
+`datos/confusables.txt` es una copia sin modificar del archivo de Unicode (UTS #39), © Unicode, Inc., distribuida bajo sus términos de uso: https://www.unicode.org/terms_of_use.html
