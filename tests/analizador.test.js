@@ -236,7 +236,7 @@ test("#12: ejemplo real → veredicto del ORIGINAL, nombrando al reenviador, en 
 test("#12: el original falló DMARC → rojo, aunque tu proveedor diga dmarc=pass del reenviador", () => {
   const r = analizarCompleto(AAR_FALLA);
   assert.equal(r.veredicto, "veredicto-global vg-mal");
-  assert.match(r.textoVeredicto, /El remitente original no se autenticó[\s\S]*simplelogin\.co/);
+  assert.match(r.textoVeredicto, /El remitente original \(g2a\.com\) no se autenticó[\s\S]*simplelogin\.co/);
   assert.ok(r.semaforos.find(x => x.includes("DMARC")).startsWith("luz mal"));
 });
 test("#12: arc=pass sin AAR → veredicto de tu proveedor", () => {
@@ -254,11 +254,35 @@ test("#12: sellador que no es reenviador conocido → veredicto de tu proveedor"
 test("#12: tu proveedor dice arc=fail → la AAR no se usa", () => {
   assert.match(analizarCompleto(AAR_FALLA.replace("arc=pass smtp.remote-ip", "arc=fail smtp.remote-ip")).titulo, /veredicto de tu proveedor/);
 });
-test("#12 cruce: From reescrito al alias (≠ header.from de la AAR) → veredicto del proveedor y se dice por qué", () => {
-  const r = analizarCompleto(AAR_FALLA.replace(/^From: .*$/m, "From: G2A.COM <no-reply_at_g2a_com_abcdef@passinbox.com>"));
+// From SIN RESTAURAR (sintetizado del mensaje real): From visible = alias inverso, sin X-Pm-Original-From.
+// Es lo que vería un proveedor que escribe arc.chain pero NO restaura el From como Proton.
+// OJO: no es "SimpleLogin → Gmail": Gmail no escribe arc.chain, así que ahí #12 ni se intenta.
+const ALIAS_INV = "From: G2A.COM - no-reply at g2a.com <no-reply_at_g2a_com_abcdef@passinbox.com>";
+const FROM_SIN_RESTAURAR = t => sinCabecera(t, "X-Pm-Original-From").replace(/^From: .*$/m, ALIAS_INV);
+
+test("#12 From sin restaurar = alias inverso, una X-Simplelogin-Original-From → AAR aceptada; la etiqueta nombra g2a.com", () => {
+  const r = analizarCompleto(FROM_SIN_RESTAURAR(EJ));
+  assert.match(r.titulo, /remitente original/);
+  assert.match(r.textoVeredicto, /Remitente original \(g2a\.com\) autenticado/);
+  const f = analizarCompleto(FROM_SIN_RESTAURAR(AAR_FALLA));
+  assert.equal(f.veredicto, "veredicto-global vg-mal");
+  assert.match(f.textoVeredicto, /El remitente original \(g2a\.com\) no se autenticó/);
+});
+test("#12 From sin restaurar con una X-Simplelogin-Original-From forjada además de la real → ambiguo, no se acepta", () => {
+  for (const forjada of ["X-Simplelogin-Original-From: G2A.COM <no-reply@g2a.com>", "X-Simplelogin-Original-From: PayPal <service@paypal.com>"]) {
+    const t = FROM_SIN_RESTAURAR(EJ).replace(/^(X-Simplelogin-Original-From:)/m, forjada + "\n$1");
+    assert.match(analizarCompleto(t).titulo, /veredicto de tu proveedor/, forjada);
+  }
+});
+test("#12: X-Simplelogin-Original-From no cuenta si el reenviador verificado no es SimpleLogin", () => {
+  const t = FROM_SIN_RESTAURAR(EJ).replace("arc.chain=:simplelogin.co", "arc.chain=:duck.com");
+  assert.match(analizarCompleto(t).titulo, /veredicto de tu proveedor/);
+});
+test("#12 cruce: From sin restaurar y SIN X-Simplelogin-Original-From → degradación limpia: proveedor, ámbar con lo declarado", () => {
+  const r = analizarCompleto(sinCabecera(FROM_SIN_RESTAURAR(AAR_FALLA), "X-Simplelogin-Original-From"));
   assert.match(r.titulo, /veredicto de tu proveedor/);
   const app = cargar("analizador-cabeceras.html");
-  app.ids.entrada = { value: AAR_FALLA.replace(/^From: .*$/m, "From: G2A.COM <no-reply_at_g2a_com_abcdef@passinbox.com>") };
+  app.ids.entrada = { value: sinCabecera(FROM_SIN_RESTAURAR(AAR_FALLA), "X-Simplelogin-Original-From") };
   app.analizar();
   const banderas = app.ids.listaBanderas.hijos.map(h => h.className + " " + h.innerHTML);
   assert.ok(banderas.some(b => b.startsWith("bandera b-ambar") && b.includes("No coinciden")));
@@ -275,11 +299,12 @@ test("#12 cruce: AAR sin DMARC → veredicto del proveedor", () => {
   app.analizar();
   assert.ok(app.ids.listaBanderas.hijos.some(h => h.innerHTML.includes("no dice sobre qué dominio")));
 });
-test("ficha: el From recibido según Proton (X-Pm-Original-From) se muestra, sin tocar el veredicto", () => {
+test("tarjeta del From: muestra cómo llegó (X-Pm-Original-From), sin tocar el veredicto", () => {
   const app = cargar("analizador-cabeceras.html");
   app.ids.entrada = { value: EJ };
   app.analizar();
-  assert.ok(app.ids.ficha.hijos.some(h => h.innerHTML.includes("X-Pm-Original-From") && h.innerHTML.includes("no-reply_at_g2a_com_abcdef@passinbox.com")));
+  assert.match(app.ids.fromRecibido.innerHTML, /Llegó como <b>no-reply_at_g2a_com_abcdef@passinbox\.com<\/b>.*declarado/);
+  assert.equal(app.ids.fromRecibido.style.display, "block");
   const sin = analizarCompleto(sinCabecera(EJ, "X-Pm-Original-From"));
   assert.equal(sin.veredicto, analizarCompleto(EJ).veredicto);
 });

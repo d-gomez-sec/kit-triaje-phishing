@@ -172,6 +172,7 @@
         <h3>Lo que TÚ ves (From)</h3>
         <div id="fromDir" class="dir">—</div>
         <div class="dom">Dominio: <span id="fromDom">—</span></div>
+        <div id="fromRecibido" class="dom" style="display:none"></div>
       </div>
       <div class="tarjeta-rem">
         <h3>Remitente técnico (Return-Path)</h3>
@@ -439,6 +440,10 @@ function authDelProveedor(resultados, dominio, posAR, limite){
    arc=pass sin AAR, o con un sellador desconocido: no cambia nada.
    Formato de arc.chain (Proton): ":sellador1:sellador2", posición = i.
    Se ignoran los huecos vacíos, así que vale también sin ":" inicial. */
+/* Dominios de SimpleLogin entre los reenviadores: solo con ellos se admite
+   X-Simplelogin-Original-From en el cruce. passinbox.com y simplelogin.co: vistos
+   en mensajes reales. passmail.net (Proton Pass, mismo servicio): deducido. */
+const SIMPLELOGIN = ["simplelogin.co","passinbox.com","passmail.net"];
 function aarDelReenviador(H, auth){
   const arc = auth.find(r => r.metodo === "arc" && r.resultado === "pass");
   const cadena = arc && (arc.extra.match(/arc\.chain=([^\s;]+)/i) || [])[1];
@@ -530,10 +535,28 @@ function analizar(){
     if (!aarFrom){
       motivoSinOriginal = "La cadena ARC de <code>"+escaparHTML(original.reenviador)+"</code> está verificada, pero su veredicto no dice sobre qué dominio se emitió (no trae DMARC). Se muestra el de tu proveedor.";
       original = null;
-    } else if (!fromDom || registrable(aarFrom) !== registrable(fromDom)){
-      motivoSinOriginal = "La cadena ARC de <code>"+escaparHTML(original.reenviador)+"</code> está verificada, pero su veredicto es sobre <code>"+escaparHTML(aarFrom)+
-        "</code> y el remitente que ves es <code>"+escaparHTML(fromDom||"?")+"</code>. No coinciden: se muestra el veredicto de tu proveedor.";
-      original = null;
+    } else {
+      /* Dominios admisibles para el cruce:
+         · el From visible (Proton lo restaura al original);
+         · el original que declara SimpleLogin en X-Simplelogin-Original-From,
+           SOLO si el reenviador verificado es SimpleLogin y hay EXACTAMENTE UNA
+           cabecera así (si el remitente inyecta otra, hay dos: ambiguo, no se usa).
+           Es lo que permite SimpleLogin → Gmail, donde el From visible es el alias inverso.
+         X-Pm-Original-From NO entra: es el alias inverso, escrito por Proton. */
+      const slOrig = todas(H, "x-simplelogin-original-from");
+      const declaradoSL = SIMPLELOGIN.includes(original.reenviador) && slOrig.length === 1
+        ? dominioDe(extraerDireccion(slOrig[0])) : null;
+      const admisibles = [fromDom, declaradoSL].filter(Boolean);
+      if (!admisibles.some(d => registrable(d) === registrable(aarFrom))){
+        motivoSinOriginal = "La cadena ARC de <code>"+escaparHTML(original.reenviador)+"</code> está verificada, pero su veredicto es sobre <code>"+escaparHTML(aarFrom)+
+          "</code> y el remitente que ves es <code>"+escaparHTML(fromDom||"?")+"</code>"+
+          (declaradoSL ? " (y el original declarado por SimpleLogin, <code>"+escaparHTML(declaradoSL)+"</code>)" : "")+
+          (slOrig.length > 1 ? ". Hay "+slOrig.length+" cabeceras <code>X-Simplelogin-Original-From</code>: ambiguo, no se usa ninguna" : "")+
+          ". No coinciden: se muestra el veredicto de tu proveedor.";
+        original = null;
+      } else {
+        original.dominioEvaluado = aarFrom;   // la etiqueta del veredicto nombra ESTE dominio
+      }
     }
   }
   $("tituloSemaforos").textContent = original
@@ -568,12 +591,12 @@ function analizar(){
     vgClase="vg-gris"; vgIcono="?"; vgTitulo="No se pudo confirmar el veredicto de tu proveedor";
     vgTexto="No hay ningún resultado de autenticación que se pueda atribuir a tu proveedor. Esta app no puede decir si el remitente es quien dice ser, y no debes deducirlo de ninguna otra parte de las cabeceras.";
   } else if (original && estados.dmarc==="pass"){
-    vgClase="vg-ok"; vgIcono="✓"; vgTitulo="Remitente original autenticado";
+    vgClase="vg-ok"; vgIcono="✓"; vgTitulo="Remitente original ("+escaparHTML(original.dominioEvaluado)+") autenticado";
     vgTexto="Veredicto del remitente original, conservado por ARC a través de <b>"+escaparHTML(original.reenviador)+"</b> (tu proveedor verificó ese sello). El dominio del remitente original respalda este correo. Ojo: autenticado significa que ES quien dice ser, no que sea buena gente.";
   } else if (original){
     vgClase = (DMARC_MAL.includes(estados.dmarc) || estados.spf==="fail" || estados.dkim==="fail") ? "vg-mal" : "vg-neutro";
     vgIcono = vgClase==="vg-mal" ? "✕" : "!";
-    vgTitulo = vgClase==="vg-mal" ? "El remitente original no se autenticó" : "Autenticación del remitente original incompleta";
+    vgTitulo = (vgClase==="vg-mal" ? "El remitente original (" : "Autenticación del remitente original (")+escaparHTML(original.dominioEvaluado)+(vgClase==="vg-mal" ? ") no se autenticó" : ") incompleta");
     vgTexto="Veredicto del remitente original, conservado por ARC a través de <b>"+escaparHTML(original.reenviador)+"</b> (tu proveedor verificó ese sello). "+
       (vgClase==="vg-mal" ? "El reenvío es legítimo, pero el correo que reenvió no estaba respaldado por el dominio que aparece como remitente. No pulses enlaces ni respondas."
                           : "Faltan comprobaciones del tramo original o quedaron en resultado neutro: extrema la cautela.");
@@ -597,6 +620,12 @@ function analizar(){
   /* ---- CARA A CARA DE REMITENTES ---- */
   $("fromDir").textContent = fromAddr || "(no encontrado)";
   $("fromDom").textContent = fromDom || "—";
+  /* Proton restaura el From al mostrarlo; X-Pm-Original-From guarda el que llegó.
+     Los dos juntos explican por qué su AR habla del dominio del alias. Declarado. */
+  const fromRecibido = extraerDireccion(primera(H,"x-pm-original-from"));
+  $("fromRecibido").style.display = fromRecibido ? "block" : "none";
+  $("fromRecibido").innerHTML = fromRecibido
+    ? "Llegó como <b>"+escaparHTML(fromRecibido)+"</b>, antes de que Proton lo restaurara (declarado por Proton en <code>X-Pm-Original-From</code>)." : "";
   $("rpDir").textContent = rpAddr || "(no encontrado)";
   $("rpDom").textContent = rpDom || "—";
   const franja = $("franjaRemitentes");
@@ -719,10 +748,6 @@ function analizar(){
   [["Asunto", subj],["Fecha", primera(H,"date")],["Message-Id", primera(H,"message-id")],
    ["Para", extraerDireccion(primera(H,"to"))],
    ["Remitente original (declarado)", fromOriginal],
-   // Proton: el From que LLEGÓ, antes de que lo restaurara para mostrarlo. Explica
-   // por qué su AR habla del dominio del alias. Solo informativo: no toca el veredicto
-   // (y es una cabecera que, en principio, cualquiera puede escribir).
-   ["From recibido, según Proton (X-Pm-Original-From)", extraerDireccion(primera(H,"x-pm-original-from"))],
    ["Saltos Received", String(received.length)]
   ].forEach(([k,v])=>{
     if (!v) return;

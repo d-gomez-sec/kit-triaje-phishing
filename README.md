@@ -88,6 +88,10 @@ Se descartó la solución con `iframe`, más simple, porque los navegadores móv
 - El detector de homógrafos compara contra un catálogo de marcas: una suplantación de una marca no incluida no se detecta. El catálogo es ampliable desde la propia interfaz.
 - El verificador de archivos cubre las firmas más habituales, no todas las variantes de todos los formatos.
 - Abierto desde `file://`, el almacenamiento local del navegador puede no persistir entre sesiones.
+- **Analizador · veredicto del remitente original (ARC).** Solo se activa si tu proveedor escribe `arc.chain` en su `Authentication-Results` (Proton lo hace; Gmail no) y si el dominio que evaluó la cadena ARC coincide con el `From` visible o, con SimpleLogin, con su `X-Simplelogin-Original-From`. En la práctica hoy funciona con Proton como proveedor. En cualquier otro caso manda el veredicto de tu proveedor, y si la cadena existe se muestra en ámbar como declarada.
+- **Analizador · proveedor sin `Authentication-Results`.** Si tu proveedor no escribe ninguna, una inyectada por el remitente con el nombre de tu proveedor no se puede distinguir de una real. Está documentado como test `todo`.
+- **Analizador · proveedor que solo escribe saltos con IP.** El ancla de confianza es el primer `Received` cuyo `by` es un nombre de host; si el proveedor solo escribe IPs, ese primer nombre podría ser del atacante.
+- **Analizador · reenviadores.** Solo cuentan los servicios de alias con fuente (comentada en el código). Con qué dominio firma DKIM cada uno al reenviar solo está comprobado para SimpleLogin (`passinbox.com`).
 
 Estas herramientas son apoyo al análisis, no un veredicto automático. Ninguna sustituye el criterio del analista.
 
