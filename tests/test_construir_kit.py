@@ -187,3 +187,18 @@ class ArtefactoCompleto(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RenombradoDeReferencias(unittest.TestCase):
+    """R2-3, R2-4: listas de IDs en aria-* y anclas a IDs que no son de la herramienta."""
+    def test_aria_con_varios_ids(self):
+        html = '<p id="a"></p><p id="b"></p><div aria-labelledby="a b" aria-describedby="b otro"></div>'
+        r = kit.renombrar_ids_html(html, kit.ids_de(html), "app0-")
+        self.assertIn('aria-labelledby="app0-a app0-b"', r)
+        self.assertIn('aria-describedby="app0-b otro"', r)
+
+    def test_ancla_a_id_inexistente_no_se_toca(self):
+        html = '<p id="x"></p><a href="#x">a</a><a href="#top">b</a>'
+        r = kit.renombrar_ids_html(html, kit.ids_de(html), "app0-")
+        self.assertIn('href="#app0-x"', r)
+        self.assertIn('href="#top"', r)

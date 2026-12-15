@@ -223,3 +223,24 @@ for (const [u, titulo] of [["mailto:a@b.com", /mailto: abre tu programa de corre
     assert.doesNotMatch(r.texto, /Credenciales antes de una @/);
   });
 }
+
+// ---- Ronda 2 ----
+test("R2-1: una marca añadida desde la interfaz entra en el camino homógrafo (el esqueleto se calcula en cada análisis)", () => {
+  const app = cargar("detector-homografos-v4.html");
+  app.ids.marcaNueva.value = "miempresa";
+  app.anadirMarca();
+  app.ids.entrada = { value: "miempresɑ.com" };   // ɑ U+0251, confundible con a
+  app.analizar();
+  assert.equal(app.ids.veredicto.className, "veredicto peligro");
+  assert.match(app.ids.veredicto.innerHTML, /Ataque homógrafo/);
+});
+test("R2-2: ninguna marca del catálogo comparte esqueleto con otra", () => {
+  const { esqueleto, leer } = cargar("detector-homografos-v4.html");
+  const marcas = leer("MARCAS_BASE");
+  const porEsq = new Map();
+  for (const m of marcas) {
+    const e = esqueleto(m);
+    assert.ok(!porEsq.has(e), m + " y " + porEsq.get(e) + " comparten esqueleto «" + e + "»");
+    porEsq.set(e, m);
+  }
+});
