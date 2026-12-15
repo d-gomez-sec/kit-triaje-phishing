@@ -1,0 +1,14 @@
+# Backlog
+
+Notas y huecos que no reabren nada (regla 2). Estado: **abierto** o **cerrado (parche)**.
+
+| id | zona | estado | qué |
+|---|---|---|---|
+| BL-1 | tabla de confundibles | abierto | Con Python 3.14 los tests de la tabla se saltan en local (`unicodedata` 16 ≠ 15.1). Opción: `unicodedata2` o regenerar con la versión fijada. |
+| BL-2 | analizador | abierto | Gmail no escribe `arc.chain`: leer `ARC-Seal d=` para identificar al reenviador. |
+| BL-3 | analizador | abierto | Nombre visible del From que contiene un dominio distinto del real. |
+| BL-4 | analizador | abierto | Reply-To de los alias de DuckDuckGo. |
+| BL-5 | publicación (C3) | abierto | Pages desde Actions, condicionado a CI verde y a una etiqueta; o, en manual, etiqueta firmada y hash en las notas de release. Decide Diego. |
+| BL-6 | fusión / arnés | abierto | `tests/cargar.js` no ejerce el renombrado de IDs de la fusión (ve `entrada`, no `app2-entrada`). Reproductor en el repo: `npm install --no-save jsdom@24 && node scripts/humo_jsdom.js index.html` (sale con 1 si algo falla; con el index anterior a 0030, falla). |
+| BL-7 | corpus | abierto | `detectados == enRojo == 939`: una cifra sobra, y una regresión que lleve todo a CRÍTICO pasaría. Contar también cuántos quedan por debajo de ALTO. (R2-5) |
+| BL-8 | CI | abierto | El mínimo de 100 testcases no detecta que se borre un archivo con menos de 38 tests. Alternativa: mínimo por archivo. |
