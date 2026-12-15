@@ -364,6 +364,8 @@ test("X-Pm-Original-From se escapa al entrar en la tarjeta del From", () => {
   // Se afirma sobre la cadena EXACTA que el código asigna a innerHTML: el DOM falso
   // no la reinterpreta. (En un navegador también se distinguen: sin escapar, el
   // texto mostrado sería "a&b"; escapado, "a&amp;b".)
+  // LÍMITE: esto NO cubre el renderizado. El DOM falso no interpreta HTML ni entidades;
+  // ningún test de este repositorio prueba lo que pinta un navegador real.
   const app = cargar("analizador-cabeceras.html");
   app.ids.entrada = { value: EJ.replace(/^X-Pm-Original-From: .*$/m, "X-Pm-Original-From: <a&amp;b@evil.example>") };
   app.analizar();

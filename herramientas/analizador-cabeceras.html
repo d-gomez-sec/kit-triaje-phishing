@@ -548,6 +548,9 @@ function analizar(){
          X-Pm-Original-From NO entra: es el alias inverso, escrito por Proton. */
       const slOrig = todas(H, "x-simplelogin-original-from");
       // Valores distintos (por dominio registrable): dos cabeceras iguales no son ambiguas.
+      // Una cabecera sin dominio cuenta como el valor "?": así, válida + basura = dos valores.
+      // "?" no puede coincidir con un dominio real (ningún dominio lleva "?"): no cambiarlo
+      // por un valor "plausible" como "" o null, o la basura dejaría de contar.
       const slDominios = [...new Set(slOrig.map(v => registrable(dominioDe(extraerDireccion(v))) || "?"))];
       const declaradoSL = SIMPLELOGIN.includes(original.reenviador) && slDominios.length === 1 && slDominios[0] !== "?"
         ? slDominios[0] : null;   // el único dominio, no "la primera cabecera"

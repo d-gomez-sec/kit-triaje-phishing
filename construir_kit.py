@@ -28,12 +28,34 @@ def trocear(txt):
     body = re.sub(r"<script[^>]*>.*?</script>", "", body, flags=re.S)
     return style, body, script
 
+def partir_selectores(sel):
+    # Parte una lista de selectores por las comas de PRIMER nivel. Una coma dentro
+    # de :is(a, b), :not(.x, .y), :where(...) o de [atributo="a, b"] no separa.
+    partes, actual, prof, comilla = [], [], 0, None
+    for c in sel:
+        if comilla:
+            if c == comilla:
+                comilla = None
+        elif c in "\"'":
+            comilla = c
+        elif c in "([":
+            prof += 1
+        elif c in ")]":
+            prof = max(0, prof - 1)
+        elif c == "," and prof == 0:
+            partes.append("".join(actual))
+            actual = []
+            continue
+        actual.append(c)
+    partes.append("".join(actual))
+    return partes
+
 def ambito_selector(sel, amb):
     # Un comentario pegado al selector impedia reconocerlo: se extrae y se repone.
     comentarios = "".join(re.findall(r"/\*.*?\*/", sel, re.S))
     sel = re.sub(r"/\*.*?\*/", "", sel, flags=re.S)
     fuera = []
-    for p in [x.strip() for x in sel.split(",")]:
+    for p in [x.strip() for x in partir_selectores(sel)]:
         if not p:
             continue
         if p in (":root", "html", "body"):
@@ -101,22 +123,24 @@ CABECERA_JS = """(function(){
 """
 PIE_JS = "\n})();\n"
 
-estilos, cuerpos, guiones, tarjetas = [], [], [], []
-for idx, (arch, nombre, ic, desc, flujo) in enumerate(APPS):
-    amb = "app%d" % idx
-    with io.open(os.path.join(DIR, arch), encoding="utf-8") as f:
-        txt = f.read()
-    st, bd, sc = trocear(txt)
-    estilos.append("/* ===== %s ===== */\n%s" % (nombre, ambito_css(st, "#" + amb)))
-    cuerpos.append('<section class="pane" id="%s">\n%s\n</section>' % (amb, bd.strip()))
-    guiones.append((CABECERA_JS % {"amb": amb}) + sc + PIE_JS)
-    tarjetas.append(
-        '      <button class="tarjeta" data-ir="%s">\n'
-        '        <span class="ic">%s</span>\n'
-        '        <span class="nom">%s</span>\n'
-        '        <span class="desc">%s</span>\n'
-        '        <span class="flujo">%s</span>\n'
-        '      </button>' % (amb, ic, nombre, desc, flujo))
+def trocear_herramientas():
+  estilos, cuerpos, guiones, tarjetas = [], [], [], []
+  for idx, (arch, nombre, ic, desc, flujo) in enumerate(APPS):
+      amb = "app%d" % idx
+      with io.open(os.path.join(DIR, arch), encoding="utf-8") as f:
+          txt = f.read()
+      st, bd, sc = trocear(txt)
+      estilos.append("/* ===== %s ===== */\n%s" % (nombre, ambito_css(st, "#" + amb)))
+      cuerpos.append('<section class="pane" id="%s">\n%s\n</section>' % (amb, bd.strip()))
+      guiones.append((CABECERA_JS % {"amb": amb}) + sc + PIE_JS)
+      tarjetas.append(
+          '      <button class="tarjeta" data-ir="%s">\n'
+          '        <span class="ic">%s</span>\n'
+          '        <span class="nom">%s</span>\n'
+          '        <span class="desc">%s</span>\n'
+          '        <span class="flujo">%s</span>\n'
+          '      </button>' % (amb, ic, nombre, desc, flujo))
+  return estilos, cuerpos, guiones, tarjetas
 
 CSS_LANZADOR = """
   :root{
@@ -192,7 +216,7 @@ JS_LANZADOR = """
 })();
 """
 
-doc = u"""<!DOCTYPE html>
+PLANTILLA = u"""<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
@@ -235,17 +259,24 @@ doc = u"""<!DOCTYPE html>
 
 </body>
 </html>
-""" % {
+"""
+
+def construir():
+  estilos, cuerpos, guiones, tarjetas = trocear_herramientas()
+  doc = PLANTILLA % {
     "css_lanzador": CSS_LANZADOR,
     "estilos": "\n\n".join(estilos),
     "tarjetas": "\n".join(tarjetas),
     "cuerpos": "\n\n".join(cuerpos),
     "js_lanzador": JS_LANZADOR,
     "guiones": "\n".join("<script>\n%s\n</script>" % g for g in guiones),
-}
-
-destino = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
-with io.open(destino, "w", encoding="utf-8") as f:
+  }
+  destino = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
+  with io.open(destino, "w", encoding="utf-8") as f:
     f.write(doc)
-print("Generado %s : %d bytes" % (destino, len(doc.encode("utf-8"))))
+  print("Generado %s : %d bytes" % (destino, len(doc.encode("utf-8"))))
+
+# Importar el módulo (los tests lo hacen) no debe escribir index.html.
+if __name__ == "__main__":
+  construir()
 

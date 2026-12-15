@@ -11,7 +11,8 @@ jobs:
       # 1. Drift (lo más barato primero): el index.html subido debe ser el que genera el script
       - run: python3 construir_kit.py
       - run: git diff --exit-code index.html
-      # 2. Tests (node --test sin argumentos busca los *.test.js)
+      # 2. Tests del generador (Python) y de las herramientas (Node)
+      - run: python3 -m unittest discover -s tests -p "test_*.py" -v
       # Dos informes: legible en el log (spec) y JUnit en un archivo que se
       # guarda SIEMPRE, también en verde: si un fallo no se reproduce, deja rastro.
       - run: >

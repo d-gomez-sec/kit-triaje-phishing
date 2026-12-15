@@ -1,1 +1,3 @@
 resultados.xml
+__pycache__/
+*.pyc
