@@ -2143,7 +2143,9 @@ function analizar(){
   const MARCAS = todasLasMarcas();
 
   const senales = [];
-  function senal(puntos, html, clase){ senales.push({puntos, html, clase: clase||""}); }
+  /* familia: señales que son la MISMA evidencia vista de dos formas. Dentro de
+     una familia solo suma la más alta (#15); las demás se muestran con +0. */
+  function senal(puntos, html, clase, familia){ senales.push({puntos, html, clase: clase||"", familia: familia||null}); }
 
   /* ---- ¿Es un acortador? Se detecta antes que nada ---- */
   const esAcortador = ACORTADORES.has(partes.efectivo.toLowerCase());
@@ -2301,15 +2303,16 @@ function analizar(){
     const e = esqueleto(sub);
     const marcaSub = MARCAS.find(m => e === m);
     if (marcaSub){
-      senal(45,"Marca en el subdominio: <code>"+escaparHTML(sub)+"</code> aparenta ser <code>"+marcaSub+"</code>, pero el dominio real es <code>"+escaparHTML(partes.efectivo)+"</code>.");
+      senal(45,"Marca en el subdominio: <code>"+escaparHTML(sub)+"</code> aparenta ser <code>"+marcaSub+"</code>, pero el dominio real es <code>"+escaparHTML(partes.efectivo)+"</code>.", "", "marca-subdominio");
       break;
     }
   }
   if (partes.subdominios.length >= 2){
     const cadena = partes.subdominios.join(".").toLowerCase();
     for (const marca of MARCAS){
-      if (cadena.includes(marca+".com") || cadena.includes(marca+".es")){
-        senal(45,"El texto <code>"+marca+".com</code> aparece como subdominio para engañar a la vista; el dominio real es <code>"+escaparHTML(partes.efectivo)+"</code>.");
+      const tldVisto = cadena.includes(marca+".com") ? ".com" : cadena.includes(marca+".es") ? ".es" : null;
+      if (tldVisto){
+        senal(45,"El texto <code>"+marca+tldVisto+"</code> aparece como subdominio para engañar a la vista; el dominio real es <code>"+escaparHTML(partes.efectivo)+"</code>.", "", "marca-subdominio");
         break;
       }
     }
@@ -2413,6 +2416,14 @@ function analizar(){
   /* ---- I. Acortador ---- */
   if (esAcortador){
     senal(15,"Acortador de URL: <code>"+escaparHTML(partes.efectivo)+"</code> oculta el destino real en su servidor. Este análisis solo cubre el acortador, no adonde lleva.","s-media");
+  }
+
+  /* ---- Misma evidencia, una sola vez (#15) ---- */
+  const mejorDe = {};
+  for (const s of senales) if (s.familia && (!mejorDe[s.familia] || s.puntos > mejorDe[s.familia].puntos)) mejorDe[s.familia] = s;
+  for (const s of senales) if (s.familia && mejorDe[s.familia] !== s){
+    s.puntos = 0;
+    s.html += " <i>Es la misma evidencia que otra señal de arriba: no suma de nuevo.</i>";
   }
 
   /* ---- Puntuación ---- */

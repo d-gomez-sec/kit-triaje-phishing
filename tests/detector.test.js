@@ -26,8 +26,8 @@ for (const u of ["paypal.com", "paypa1.com", "google.com.evil.xyz", "bit.ly", "h
 test("#4: paypal.com. no se marca como «marca en el subdominio» de «com.»", () => {
   assert.ok(!detectar("paypal.com.").senales.some(s => s.includes("Marca en el subdominio")));
 });
-test("#4: google.com.evil.xyz. sigue siendo CRÍTICO", () => {
-  assert.equal(detectar("google.com.evil.xyz.").nivel, "CRÍTICO");
+test("#4: google.com.evil.xyz. sigue saliendo como dominio fraudulento", () => {
+  assert.equal(detectar("google.com.evil.xyz.").clase, "veredicto peligro");
 });
 
 // ---- #5: esquemas que no son una web ----
@@ -80,4 +80,22 @@ test("#13: cada acortador de la lista solo da su señal de acortador (sin techo 
     assert.match(r.senales[0], /Acortador de URL/);
     assert.match(r.texto, /URL acortada: destino oculto/);
   }
+});
+
+// ---- #15: la misma evidencia no suma dos veces ----
+const suma = r => r.senales.reduce((a, h) => a + Number((h.match(/^<span class='puntos'>\+(\d+)/) || [0, 0])[1]), 0);
+test("#15: «marca en subdominio» y «marca.com en subdominio» cuentan una vez", () => {
+  const r = detectar("google.com.evil.xyz");
+  assert.equal(Number(r.score), 60);                 // 45 (marca en subdominio) + 15 (TLD), no 105
+  assert.equal(r.senales.filter(h => h.includes("no suma de nuevo")).length, 1);
+  assert.equal(r.clase, "veredicto peligro");        // el veredicto sigue siendo «fraudulento»
+});
+test("#15: la puntuación es la suma de lo que se muestra", () => {
+  for (const u of ["google.com.evil.xyz", "paypal.com-login.evil.xyz", "https://paypal.com.evil.com/paypal/login", "paypa1.com", "bit.ly.evil.com"]) {
+    const r = detectar(u);
+    assert.equal(Math.min(100, suma(r)), Number(r.score), u);
+  }
+});
+test("#15: marca.es en subdominio se nombra como .es", () => {
+  assert.ok(detectar("santander.es.evil.xyz").senales.some(h => h.includes("santander.es</code> aparece como subdominio")));
 });
