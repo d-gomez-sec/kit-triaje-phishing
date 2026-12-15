@@ -186,3 +186,13 @@ test("IDN legítimos siguen limpios con la tabla ampliada", () => {
   for (const u of ["españa.es", "münchen.de", "café.com", "почта.рф", "ελληνικά.gr", "straße.de", "ñandú.com"])
     assert.equal(detectar(u).nivel, "LIMPIO", u);
 });
+
+test("cheroqui pegado en minúscula: el navegador lo pliega a MAYÚSCULA y la tabla lo encuentra", () => {
+  // buscarConfusable() no pasa a minúsculas: consulta lo que deja new URL() (casefold).
+  // El cheroqui es el único alfabeto que se pliega a mayúsculas (86 caracteres estables).
+  for (const u of ["ꭺpple.com", "Ꭺpple.com"]) {
+    const r = detectar(u);
+    assert.ok(r.senales.some(h => h.includes("Suplantación") && h.includes("apple")), u);
+    assert.ok(r.senales.some(h => h.includes("U+13AA")), u);
+  }
+});

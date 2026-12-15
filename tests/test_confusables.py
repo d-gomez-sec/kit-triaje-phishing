@@ -33,6 +33,19 @@ class TablaUnicode(unittest.TestCase):
         self.assertNotIn("\uAB83", tabla)        # ꮃ minúscula: el navegador la pliega a Ꮃ, nunca llega
         self.assertRegex(version, r"^\d+\.\d+\.\d+$")
 
+    def test_letras_nacionales_no_son_confundibles(self):
+        # Lo que permite, en el bloque siguiente, puntuar "usa un confundible" sin
+        # mirar alfabetos: las letras de dominios nacionales reales no están.
+        tabla, _ = gen.entradas()
+        i = HTML.index("const CONFUSABLES = {")
+        manual = dict(re.findall(r'"(.)":"([A-Za-z0-9]+)"', HTML[i:HTML.index("};", i)]))
+        for c in "ñçøåæđßðœüöäéèàáíóúâêôãõ":
+            self.assertNotIn(c, tabla, c)
+            self.assertNotIn(c, manual, c)
+        # Excepciones conocidas, a la vista: sí se parecen a una letra ASCII.
+        self.assertEqual(tabla.get("\u00FE"), "p")    # þ (islandés) → p: viene de Unicode
+        self.assertEqual(manual.get("\u0142"), "l")   # ł (polaco) → l: añadido propio
+
     def test_la_tabla_manual_no_repite_claves_de_unicode(self):
         tabla, _ = gen.entradas()
         i = HTML.index("const CONFUSABLES = {")

@@ -27,9 +27,20 @@ class AmbitoSelector(unittest.TestCase):
     def test_lista_normal_sigue_igual(self):
         self.assertEqual(kit.ambito_selector(".a, .b > c", "#app0").strip(), "#app0 .a, #app0 .b > c")
 
-    def test_comillas_escapadas(self):
+    def test_coma_dentro_de_corchetes_con_comillas_escapadas(self):
+        # OJO: este test NO prueba el escape de comillas. La coma va dentro de [...]
+        # y el contador de corchetes ya la protege. Lo prueba el test siguiente.
         self.assertEqual(kit.ambito_selector('a[title="uno \\"dos\\", tres"], b', "#app0").strip(),
                          '#app0 a[title="uno \\"dos\\", tres"], #app0 b')
+
+    def test_escape_de_comillas_de_verdad(self):
+        # Un ] dentro de comillas, tras una comilla escapada. Sin el escape, la \"
+        # cerraría la cadena, el ] cerraría el corchete y el resto quedaría abierto.
+        self.assertEqual(kit.partir_selectores('a[title="x\\"]"], b'), ['a[title="x\\"]"]', ' b'])
+
+    def test_barra_escapada_y_coma(self):
+        # a\\, b: la barra se escapa a sí misma, así que la coma SÍ separa.
+        self.assertEqual(kit.partir_selectores("a\\\\, b"), ["a\\\\", " b"])
 
     def test_comillas_simples(self):
         self.assertEqual(kit.ambito_selector("a[title='uno, dos'], b", "#app0").strip(),
@@ -53,6 +64,19 @@ class AmbitoSelector(unittest.TestCase):
     def test_root_body_html_y_asterisco(self):
         self.assertEqual(kit.ambito_selector(":root, body, html", "#app0").strip(), "#app0, #app0, #app0")
         self.assertEqual(kit.ambito_selector("*", "#app0").strip(), "#app0, #app0 *")
+
+
+class PreludiosDeArroba(unittest.TestCase):
+    """Los preludios de @media/@supports NO pasan por ambito_selector(): se copian
+    tal cual (sus comas van entre paréntesis) y solo se acotan las reglas de dentro."""
+
+    def test_media_con_coma(self):
+        self.assertEqual(kit.ambito_css("@media (min-width: 600px), (max-width: 900px){ .a{color:red} }", "#app0"),
+                         "@media (min-width: 600px), (max-width: 900px){\n#app0 .a{color:red} }")
+
+    def test_supports_anidado(self):
+        self.assertEqual(kit.ambito_css("@supports (display:grid) and (not (display:inline-grid)){ .b, .c{x:y} }", "#app0"),
+                         "@supports (display:grid) and (not (display:inline-grid)){\n#app0 .b, #app0 .c{x:y} }")
 
 
 class ArtefactoCompleto(unittest.TestCase):

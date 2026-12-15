@@ -1,0 +1,37 @@
+# Dominios que deben salir LIMPIOS (puntuación 0): IDN con letras nacionales y marcas reales.
+# Es el contrapeso del corpus de ataques: una tabla que se cuele de más produce falsos positivos aquí.
+españa.es
+münchen.de
+zürich.ch
+ålesund.no
+øl.no
+æble.dk
+łódź.pl
+straße.de
+ñandú.com
+café.fr
+crème.fr
+köln.de
+göteborg.se
+malmö.se
+açaí.com.br
+coração.pt
+são-paulo.com.br
+đà-nẵng.vn
+почта.рф
+ελληνικά.gr
+日本.jp
+한국.kr
+μουσική.gr
+paypal.com
+google.com
+apple.com
+icloud.com
+amazon.com
+netflix.com
+microsoft.com
+santander.es
+bbva.es
+caixabank.es
+whatsapp.com
+linkedin.com
