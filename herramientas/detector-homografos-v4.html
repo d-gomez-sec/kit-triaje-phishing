@@ -562,6 +562,12 @@ function analizar(){
   const host = dominioAUnicode(hostRaw);
   const partes = partirDominio(host);
   const MARCAS = todasLasMarcas();
+  /* Como en TR39: dos cadenas se confunden si sus ESQUELETOS son iguales; hay que
+     esqueletizar también la marca. Comparar el esqueleto contra la marca tal cual
+     fallaba con las marcas que contienen una secuencia del esqueleto: icloud tiene
+     "cl" (→ "d"), así que ıcloud.com (ı sin punto) daba "idoud" ≠ "icloud". */
+  const ESQ_MARCA = new Map(MARCAS.map(m => [m, esqueleto(m)]));
+  const imitaA = esq => MARCAS.find(m => esq === ESQ_MARCA.get(m)) || null;
 
   const senales = [];
   /* familia: señales que son la MISMA evidencia vista de dos formas. Dentro de
@@ -580,17 +586,26 @@ function analizar(){
   const infoEtiquetas = etiquetas.map(l=>{
     const scr = scriptsDeEtiqueta(l);
     const esq = esqueleto(l);
-    const marcaImitada = MARCAS.find(m => esq === m && l.toLowerCase() !== m) || null;
+    const imitada = imitaA(esq);
+    const marcaImitada = imitada && l.toLowerCase() !== imitada ? imitada : null;
     return {label:l, scripts:scr, mezclada: scr.size>1, puraNoLatina: scr.size===1 && !scr.has("Latino"), marcaImitada};
   });
 
   const scriptsGlobales = new Set();
   infoEtiquetas.forEach(i=>i.scripts.forEach(s=>scriptsGlobales.add(s)));
-  let hayNoAscii=false, nConfusables=0, nInvisibles=0, idnCoherente=false;
+  // nConfusables: caracteres que IMITAN una letra (están en una tabla de confundibles).
+  // nIntrusos: caracteres de otro alfabeto que no imitan ninguna (sospechosos, pero
+  // no son un homógrafo: no se parecen a nada). Solo los primeros dan "ataque homógrafo".
+  let hayNoAscii=false, nConfusables=0, nIntrusos=0, nInvisibles=0, idnCoherente=false;
   let posGlobal = 0;
 
   infoEtiquetas.forEach((info, iEt)=>{
-    const peligrosaPorMarca = info.puraNoLatina && info.marcaImitada;
+    /* Si la etiqueta imita una marca, sus confundibles cuentan aunque no haya mezcla
+       de alfabetos: pɑypɑl (alfa LATINA) o ꭤpple son homógrafos aunque todo sea latino.
+       Antes se exigía además puraNoLatina, y una sola letra latina desarmaba la señal.
+       Es seguro porque las letras nacionales (ñ, ø, å, æ, đ, ß...) no están en las
+       tablas: tests/test_confusables.py, test_letras_nacionales_no_son_confundibles. */
+    const peligrosaPorMarca = !!info.marcaImitada;
     if (info.puraNoLatina && !info.marcaImitada) idnCoherente = true;
 
     Array.from(info.label).forEach(ch=>{
@@ -612,7 +627,7 @@ function analizar(){
           tipo="mala"; nConfusables++;
           senal(40,"Posición "+(posGlobal+1)+": <code>"+escaparHTML(ch)+"</code> ("+cp+", "+script+") — imita a <code>"+conf+"</code>"+(info.mezclada?" en una etiqueta con alfabetos mezclados":"")+".","","caracteres");
         } else if (script!=="Latino"){
-          tipo="mala"; nConfusables++;
+          tipo="mala"; nIntrusos++;
           senal(30,"Posición "+(posGlobal+1)+": <code>"+escaparHTML(ch)+"</code> ("+cp+", "+script+") — carácter no latino infiltrado entre latinos.","","caracteres");
         }
       } else if (noAscii && info.puraNoLatina){
@@ -643,7 +658,7 @@ function analizar(){
   const esqPrincipal = esqueleto(partes.principal);
   let marcaSuplantada = null;
   for (const marca of MARCAS){
-    if (esqPrincipal === marca && partes.principal.toLowerCase() !== marca){
+    if (esqPrincipal === ESQ_MARCA.get(marca) && partes.principal.toLowerCase() !== marca){
       marcaSuplantada = marca;
       senal(45,"Suplantación: <code>"+escaparHTML(partes.principal)+"</code> se reduce al esqueleto <code>"+esqPrincipal+"</code> — imita a <code>"+marca+"</code>.");
       break;
@@ -661,8 +676,8 @@ function analizar(){
     const crudo = partes.principal.toLowerCase();
     let mejor = null;
     for (const marca of MARCAS){
-      if (p === marca){ mejor=null; break; }
-      const d = Math.min(damerau(p, marca), damerau(crudo, marca));
+      if (p === marca || p === ESQ_MARCA.get(marca)){ mejor=null; break; }
+      const d = Math.min(damerau(p, marca), damerau(p, ESQ_MARCA.get(marca)), damerau(crudo, marca));
       if (d === 1 || (d === 2 && marca.length >= 6)){
         if (!mejor || d < mejor.d) mejor = {marca, d};
       }
@@ -728,7 +743,7 @@ function analizar(){
   /* ---- E. Marca en el subdominio ---- */
   for (const sub of partes.subdominios){
     const e = esqueleto(sub);
-    const marcaSub = MARCAS.find(m => e === m);
+    const marcaSub = imitaA(e);
     if (marcaSub){
       senal(45,"Marca en el subdominio: <code>"+escaparHTML(sub)+"</code> aparenta ser <code>"+marcaSub+"</code>, pero el dominio real es <code>"+escaparHTML(partes.efectivo)+"</code>.", "", "marca-subdominio");
       break;
@@ -893,7 +908,7 @@ function analizar(){
   $("punycode").innerHTML = teniaPunycode
     ? "Forma punycode original pegada: <b>"+escaparHTML(hostRaw)+"</b>"
     : (hayNoAscii ? "Forma punycode equivalente: <b>"+escaparHTML(formaPunycode)+"</b>" : "Dominio 100% ASCII, sin punycode.");
-  const navMuestraPunycode = hayNoAscii && (mezclaEnEtiqueta || nConfusables>0 || nInvisibles>0);
+  const navMuestraPunycode = hayNoAscii && (mezclaEnEtiqueta || nConfusables>0 || nIntrusos>0 || nInvisibles>0);
   $("vistaNavegador").textContent = navMuestraPunycode ? formaPunycode : host;
   $("notaNavegador").textContent = navMuestraPunycode
     ? "Tu navegador mostraría la forma xn-- por mezcla de alfabetos o caracteres de riesgo: primera señal de alarma."

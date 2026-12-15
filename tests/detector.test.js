@@ -196,3 +196,19 @@ test("cheroqui pegado en minúscula: el navegador lo pliega a MAYÚSCULA y la ta
     assert.ok(r.senales.some(h => h.includes("U+13AA")), u);
   }
 });
+
+// ---- A3 y A4: homógrafo = imita una letra; intruso ≠ homógrafo ----
+test("A3: parecidos LATINOS que imitan una marca son ataque homógrafo (pɑypɑl, ꭤpple, łinkedin)", () => {
+  for (const u of ["pɑypɑl.com", "ꭤpple.com", "łinkedin.com"]) assert.match(detectar(u).texto, /Ataque homógrafo/, u);
+});
+test("A4 PERMANENTE: paypalж.com — la ж no imita ninguna letra: peligro, pero NO «ataque homógrafo»", () => {
+  const r = detectar("paypalж.com");
+  assert.equal(r.clase, "veredicto peligro");
+  assert.doesNotMatch(r.texto, /homógrafo/);
+  assert.ok(r.senales.some(h => h.includes("no latino infiltrado")));
+});
+test("TR39: esqueleto contra esqueleto de la marca — ıcloud.com (ı sin punto) es homógrafo de icloud", () => {
+  // icloud contiene "cl", que el esqueleto convierte en "d": hay que esqueletizar la marca también.
+  for (const u of ["ıcloud.com", "icǀoud.com"]) assert.match(detectar(u).texto, /Ataque homógrafo/, u);
+  assert.equal(Number(detectar("icloud.com").score), 0);
+});

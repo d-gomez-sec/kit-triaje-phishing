@@ -2,8 +2,8 @@
 # Origen: marcas del catálogo × las 2 primeras imitaciones (por codepoint) de CONFUSABLES_UNICODE de
 # Unicode 18.0.0 en cada posición, + 2 casos documentados (apple). NO es independiente de la tabla de hoy;
 # lo que sí garantiza es que una tabla FUTURA no puede añadir variantes propias y contarlas como mejora.
-# minimo_detectados (puntuación > 0): 939
-# minimo_en_rojo (veredicto «peligro»): 629
+# Los valores esperados (detectados y en rojo) están en tests/corpus.test.js, no aquí:
+# así no se pueden rebajar editando el mismo archivo que se mide.
 xn--80ak6aa92e.com
 аррӏе.com
 ɑbanca.com
