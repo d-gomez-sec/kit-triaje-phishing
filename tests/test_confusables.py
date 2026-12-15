@@ -10,17 +10,37 @@ with io.open(os.path.join(RAIZ, "herramientas", "detector-homografos-v4.html"), 
     HTML = f.read()
 
 
+import unicodedata
+
+_m = re.search(r"Python unicodedata ([0-9.]+)", HTML)
+VERSION_GENERADA = _m.group(1) if _m else None
+
+
 class TablaUnicode(unittest.TestCase):
+    def saltar_si_es_la_version(self, iguales):
+        # Regenerar depende de la base Unicode de Python: con otra versión el
+        # resultado puede cambiar (Python 3.14 trae Unicode 16 y añade U+16D63).
+        # Si coincide, perfecto. Si no coincide y la versión es otra, no es un fallo
+        # de la tabla: se salta y se dice por qué. Con la MISMA versión, falla.
+        if not iguales and unicodedata.unidata_version != VERSION_GENERADA:
+            self.skipTest("tabla generada con unicodedata %s; este Python trae %s y da otro resultado. "
+                          "La CI la comprueba con la versión buena." % (VERSION_GENERADA, unicodedata.unidata_version))
+
     def test_el_bloque_del_detector_es_el_que_genera_el_script(self):
         # Drift: si alguien edita la tabla a mano o actualiza confusables.txt sin regenerar, falla.
         i, j = HTML.index(gen.INICIO), HTML.index(gen.FIN) + len(gen.FIN)
-        self.assertEqual(HTML[i:j], gen.generar_bloque())
+        generado = gen.generar_bloque()
+        # La línea de la cabecera con la versión de Python no cuenta para comparar.
+        sin_version = lambda t: re.sub(r"Python unicodedata [0-9.]+", "", t)
+        self.saltar_si_es_la_version(sin_version(HTML[i:j]) == sin_version(generado))
+        self.assertEqual(sin_version(HTML[i:j]), sin_version(generado))
 
     def test_cobertura_toda_entrada_MA_relevante_esta(self):
         # Lo que el test de forma no podía ver: que FALTE una entrada (como la palochka).
         tabla, _ = gen.entradas()
         bloque = HTML[HTML.index(gen.INICIO):HTML.index(gen.FIN)]
         claves = set(chr(int(h, 16)) for h in re.findall(r'"\\u\{?([0-9A-F]+)\}?"', bloque))
+        self.saltar_si_es_la_version(claves == set(tabla))
         self.assertEqual(claves, set(tabla))
 
     def test_casos_conocidos(self):

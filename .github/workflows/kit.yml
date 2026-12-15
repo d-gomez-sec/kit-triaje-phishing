@@ -7,9 +7,11 @@ jobs:
       - uses: actions/checkout@v4
       # Python ≥ 3.12: unittest sale con código 5 si no encuentra ningún test,
       # así que un patrón roto tumba el job en vez de pasar en verde.
+      # 3.13 = la versión con la que se generó CONFUSABLES_UNICODE (unicodedata 15.1.0):
+      # con otra, los tests de la tabla se saltarían. Si se cambia, regenerar la tabla.
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.13"
       - uses: actions/setup-node@v4
         with:
           node-version: 22

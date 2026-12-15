@@ -18,6 +18,11 @@ INICIO = "/* <CONFUSABLES-UNICODE> */"
 FIN = "/* </CONFUSABLES-UNICODE> */"
 
 
+# OJO: el filtro usa la base de datos Unicode que trae Python (unicodedata), y
+# esa base cambia con cada versión de Python. Un carácter que una versión no
+# conoce (categoría Cn) se descarta; la siguiente puede conocerlo y añadirlo.
+# Por eso la cabecera del bloque generado anota la versión, la CI fija el Python
+# con el que se generó, y los tests se saltan (avisando) con otra versión.
 def estable_en_dominio(ch):
     # Lo que hace el navegador con un dominio IDN (UTS #46) es, en esencia,
     # NFKC + plegado de mayúsculas (casefold, NO lower): un carácter solo puede
@@ -63,8 +68,9 @@ def generar_bloque(ruta=DATOS):
         filas.append("  " + ",".join('"%s":"%s"' % (escapar(c), tabla[c]) for c in claves[i:i + 8]))
     return (INICIO + "\n"
             "/* GENERADO por scripts/generar_confusables.py desde datos/confusables.txt\n"
-            "   (Unicode %s, %d entradas). No editar a mano: regenerar. */\n"
-            "const CONFUSABLES_UNICODE = {\n%s\n};\n" % (version, len(tabla), ",\n".join(filas))
+            "   (Unicode %s, %d entradas; categorías y normalización de Python unicodedata %s).\n"
+            "   No editar a mano: regenerar. */\n"
+            "const CONFUSABLES_UNICODE = {\n%s\n};\n" % (version, len(tabla), unicodedata.unidata_version, ",\n".join(filas))
             + FIN)
 
 
