@@ -79,6 +79,57 @@ class PreludiosDeArroba(unittest.TestCase):
                          "@supports (display:grid) and (not (display:inline-grid)){\n#app0 .b, #app0 .c{x:y} }")
 
 
+import re
+from html.parser import HTMLParser
+
+# Lo que el lanzador puede tocar fuera de #menu: su propia barra y los paneles.
+GLOBALES_LANZADOR = {":root", "html", "body", "#barra", "#barra.visible", "#volver", "#volver:hover",
+                     "#volver:focus-visible", "#tituloVista", ".pane", ".pane.activo"}
+
+
+class LanzadorAcotado(unittest.TestCase):
+    """A1/#7: el CSS y el JS del menú no pueden alcanzar nada de las herramientas.
+    El test de bytes (ArtefactoCompleto) no lo ve: hace falta mirar los selectores."""
+
+    def test_css_del_lanzador_solo_bajo_menu(self):
+        fuera = []
+        css = re.sub(r"/\*.*?\*/", "", kit.CSS_LANZADOR, flags=re.S)   # fuera comentarios
+        for prelu in re.findall(r"([^{}]+)\{", css):
+            prelu = prelu.strip()
+            if prelu.startswith("@"):
+                continue
+            for sel in kit.partir_selectores(prelu):
+                sel = sel.strip()
+                if not (sel.startswith("#menu ") or sel == "#menu" or sel in GLOBALES_LANZADOR):
+                    fuera.append(sel)
+        self.assertEqual(fuera, [])
+
+    def test_js_del_lanzador_solo_bajo_menu(self):
+        # Solo las consultas sobre el documento entero; b.querySelector(".nom") ya va
+        # dentro de una tarjeta del menú.
+        selectores = re.findall(r"document\.querySelectorAll?\(\"([^\"]+)\"\)", kit.JS_LANZADOR)
+        self.assertTrue(selectores)
+        for sel in selectores:
+            self.assertTrue(sel.startswith("#menu ") or sel in GLOBALES_LANZADOR, sel)
+
+    def test_tarjetas_del_menu_dentro_de_menu_y_con_destino(self):
+        class P(HTMLParser):
+            def __init__(self):
+                super().__init__(); self.pila = []; self.fuera = []; self.sin_destino = []
+            def handle_starttag(self, tag, attrs):
+                a = dict(attrs)
+                dentro = any(x == "menu" for x in self.pila)
+                if "menu-tarjeta" in (a.get("class") or "").split():
+                    if not dentro: self.fuera.append(a)
+                    if not a.get("data-ir"): self.sin_destino.append(a)
+                if tag not in ("br", "img", "input", "meta", "link", "hr"):
+                    self.pila.append(a.get("id"))
+            def handle_endtag(self, tag):
+                if self.pila: self.pila.pop()
+        p = P(); p.feed(kit.generar_documento())
+        self.assertEqual(p.fuera, []); self.assertEqual(p.sin_destino, [])
+
+
 class ArtefactoCompleto(unittest.TestCase):
     """El index.html versionado es, byte a byte, lo que genera construir_kit.py.
     Se genera en memoria: el test no escribe en el árbol."""

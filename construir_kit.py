@@ -148,7 +148,7 @@ def trocear_herramientas():
       cuerpos.append('<section class="pane" id="%s">\n%s\n</section>' % (amb, bd.strip()))
       guiones.append((CABECERA_JS % {"amb": amb}) + sc + PIE_JS)
       tarjetas.append(
-          '      <button class="tarjeta" data-ir="%s">\n'
+          '      <button class="menu-tarjeta" data-ir="%s">\n'
           '        <span class="ic">%s</span>\n'
           '        <span class="nom">%s</span>\n'
           '        <span class="desc">%s</span>\n'
@@ -170,20 +170,23 @@ CSS_LANZADOR = """
   #menu h1{font-size:1.7rem;color:#e6edf3;letter-spacing:-.01em;margin:0}
   #menu h1::before{content:"> ";color:var(--k-verde);font-family:var(--k-mono)}
   #menu header p{color:var(--k-tenue);font-size:.95rem;margin:.5rem auto 0;line-height:1.5;max-width:520px}
-  #rejilla{display:grid;grid-template-columns:1fr 1fr;gap:.9rem}
-  @media (max-width:560px){ #rejilla{grid-template-columns:1fr} }
-  .tarjeta{background:var(--k-panel);border:1px solid var(--k-linea);border-radius:14px;
+  /* Todo lo del menú va bajo #menu y con prefijo menu-: el lanzador no puede tocar
+     nada de las herramientas (el verificador tiene su propia .tarjeta y el detector
+     su propio #rejilla). tests/test_construir_kit.py lo comprueba. */
+  #menu #menu-rejilla{display:grid;grid-template-columns:1fr 1fr;gap:.9rem}
+  @media (max-width:560px){ #menu #menu-rejilla{grid-template-columns:1fr} }
+  #menu .menu-tarjeta{background:var(--k-panel);border:1px solid var(--k-linea);border-radius:14px;
            padding:1.2rem;cursor:pointer;text-align:left;font-family:var(--k-sans);
            transition:border-color .15s,transform .1s;
            box-shadow:0 1px 2px rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.2)}
-  .tarjeta:hover{border-color:var(--k-verde);transform:translateY(-2px)}
-  .tarjeta:focus-visible{outline:3px solid var(--k-verde);outline-offset:2px}
-  .tarjeta .ic{font-size:1.8rem;display:block;margin-bottom:.6rem}
-  .tarjeta .nom{font-weight:700;font-size:1.02rem;color:#e6edf3;display:block}
-  .tarjeta .desc{font-size:.85rem;color:var(--k-tenue);margin-top:.35rem;line-height:1.4;display:block}
-  .tarjeta .flujo{font-family:var(--k-mono);font-size:.7rem;color:var(--k-verde);
+  #menu .menu-tarjeta:hover{border-color:var(--k-verde);transform:translateY(-2px)}
+  #menu .menu-tarjeta:focus-visible{outline:3px solid var(--k-verde);outline-offset:2px}
+  #menu .menu-tarjeta .ic{font-size:1.8rem;display:block;margin-bottom:.6rem}
+  #menu .menu-tarjeta .nom{font-weight:700;font-size:1.02rem;color:#e6edf3;display:block}
+  #menu .menu-tarjeta .desc{font-size:.85rem;color:var(--k-tenue);margin-top:.35rem;line-height:1.4;display:block}
+  #menu .menu-tarjeta .flujo{font-family:var(--k-mono);font-size:.7rem;color:var(--k-verde);
                   margin-top:.7rem;letter-spacing:.03em;display:block}
-  #pie{margin-top:2rem;font-size:.78rem;color:var(--k-tenue);text-align:center;line-height:1.5}
+  #menu #pie{margin-top:2rem;font-size:.78rem;color:var(--k-tenue);text-align:center;line-height:1.5}
 
   #barra{display:none;align-items:center;gap:.6rem;padding:.7rem 1rem;background:var(--k-panel);
          border-bottom:1px solid var(--k-linea);position:sticky;top:0;z-index:99}
@@ -218,7 +221,7 @@ JS_LANZADOR = """
     menu.style.display = "block";
     window.scrollTo(0,0);
   }
-  var btns = document.querySelectorAll(".tarjeta");
+  var btns = document.querySelectorAll("#menu .menu-tarjeta");
   for (var i=0;i<btns.length;i++){
     (function(b){
       b.addEventListener("click", function(){
@@ -257,7 +260,7 @@ PLANTILLA = u"""<!DOCTYPE html>
     <p>Cuatro herramientas para analizar correos, enlaces y archivos sospechosos.
        Todo el an\u00e1lisis ocurre en tu dispositivo.</p>
   </header>
-  <div id="rejilla">
+  <div id="menu-rejilla">
 %(tarjetas)s
   </div>
   <div id="pie">Archivo \u00fanico y autocontenido \u00b7 sin iframes \u00b7 funciona sin conexi\u00f3n.</div>
