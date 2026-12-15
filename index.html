@@ -2631,6 +2631,12 @@ const ESQUEMAS_NO_WEB = {
     texto:"Es un esquema heredado de Internet Explorer que ejecuta código VBScript. Los navegadores actuales no lo ejecutan, pero quien lo envía pretendía ejecutar algo en tu equipo: trátalo como sospechoso."},
   file: {clase:"aviso", titulo:"Enlace file: no verificable desde aquí",
     texto:"Apunta a un archivo de tu propio equipo o de otro de la red, no a una web: no hay dominio que analizar. Si apunta a otro equipo (<code>file://servidor/…</code>), abrirlo puede hacer que Windows se conecte a él. No lo abras si no sabes qué es."},
+  mailto: {clase:"aviso", titulo:"Enlace mailto: abre tu programa de correo",
+    texto:"No es una web: al pulsarlo se abre un correo nuevo dirigido a la dirección del enlace. Es la forma típica de que respondas al estafador desde tu propia cuenta. Mira a quién escribirías antes de enviar nada. (Antes esta herramienta lo leía como una web con usuario \"mailto\" y analizaba el dominio del buzón.)"},
+  tel: {clase:"aviso", titulo:"Enlace tel: inicia una llamada",
+    texto:"No es una web: al pulsarlo, el teléfono marca el número del enlace. Los fraudes por SMS y correo lo usan para que llames a un falso soporte. Busca el teléfono oficial por tu cuenta."},
+  sms: {clase:"aviso", titulo:"Enlace sms: prepara un mensaje",
+    texto:"No es una web: al pulsarlo, se prepara un SMS al número del enlace, a veces con el texto ya escrito. Revisa número y texto antes de enviarlo: algunos fraudes cobran por mensaje enviado."},
   blob: {clase:"aviso", titulo:"Enlace blob: no verificable desde aquí",
     texto:"Es contenido que generó otra página y que solo existe mientras esa página sigue abierta. Fuera de ella no apunta a nada que se pueda comprobar desde aquí."}
 };
@@ -3002,9 +3008,9 @@ function analizar(bytes, nombreArchivo, tam){
     // MÁXIMA PRIORIDAD: el nombre delata la trampa, tengan los bytes lo que tengan.
     clase="v-mal"; icono="⚠"; resDice="res-mal"; resEs="res-mal";
     titulo="¡PELIGRO! Doble extensión";
-    detalle="El archivo se llama «"+nombreArchivo+"»: aparenta ser un ."+doble.senuelo+
-            " pero su extensión real es ."+doble.real+" ("+doble.queEs+"). "+
-            "Windows oculta por defecto las extensiones conocidas, así que en el explorador verías solo «"+doble.visible+
+    detalle="El archivo se llama «"+escaparHTML(nombreArchivo)+"»: aparenta ser un ."+escaparHTML(doble.senuelo)+
+            " pero su extensión real es ."+escaparHTML(doble.real)+" ("+doble.queEs+"). "+
+            "Windows oculta por defecto las extensiones conocidas, así que en el explorador verías solo «"+escaparHTML(doble.visible)+
             "» y lo abrirías creyendo que es un documento. NO lo abras: casi siempre es una trampa.";
     mostrarCareo = !!firma;
   } else if (firma && firma.peligro){
@@ -3013,7 +3019,7 @@ function analizar(bytes, nombreArchivo, tam){
     clase="v-mal"; icono="⚠"; resEs="res-mal";
     if (disfrazado){
       titulo="¡PELIGRO! Ejecutable disfrazado";
-      detalle="El archivo se llama «."+ext+"» pero por dentro es un "+firma.nombre+". Este es el truco clásico para que abras un programa creyendo que es un documento o una imagen. NO lo ejecutes.";
+      detalle="El archivo se llama «."+escaparHTML(ext)+"» pero por dentro es un "+firma.nombre+". Este es el truco clásico para que abras un programa creyendo que es un documento o una imagen. NO lo ejecutes.";
       resDice="res-mal"; mostrarCareo=true;
     } else {
       titulo="Es un ejecutable";
@@ -3023,21 +3029,21 @@ function analizar(bytes, nombreArchivo, tam){
     // La extensión ejecuta código aunque no haya firma binaria reconocible
     clase="v-mal"; icono="⚠"; resDice="res-mal"; resEs="res-mal";
     titulo="Extensión que ejecuta código";
-    detalle="Un ."+ext+" es un "+ejecutablePorExt+". No es un documento: al abrirlo se ejecuta. Ábrelo solo si sabes exactamente qué hace y de dónde viene.";
+    detalle="Un ."+escaparHTML(ext)+" es un "+ejecutablePorExt+". No es un documento: al abrirlo se ejecuta. Ábrelo solo si sabes exactamente qué hace y de dónde viene.";
   } else if (!firma){
     if (esTexto || !tieneExt){
       if (ejecutablePorExt){
         // Scripts: son texto, pero texto que se EJECUTA
         clase="v-mal"; icono="⚠"; resDice="res-mal"; resEs="res-mal";
         titulo="Es un script: texto que se ejecuta";
-        detalle="No tiene firma binaria porque es texto plano, pero un ."+ext+" es un "+ejecutablePorExt+
+        detalle="No tiene firma binaria porque es texto plano, pero un ."+escaparHTML(ext)+" es un "+ejecutablePorExt+
                 ". Un documento o una foto nunca tendrían esta extensión. Ábrelo con un editor de texto para leerlo, nunca con doble clic.";
       } else if (EXT_CONTENIDO_ACTIVO[ext]){
         // Texto, sí, pero texto que el navegador EJECUTA: páginas web y SVG.
         // Es el adjunto típico para un formulario de phishing que se abre en local.
         clase="v-neutro"; icono="!";
         titulo = (ext==="mht" || ext==="mhtml") ? "Es una página web empaquetada: contenido activo" : "Es texto, pero es contenido activo";
-        detalle="No tiene firma porque es texto, y eso es coherente con un ."+ext+". Pero no es un documento inerte: "+
+        detalle="No tiene firma porque es texto, y eso es coherente con un ."+escaparHTML(ext)+". Pero no es un documento inerte: "+
                 EXT_CONTENIDO_ACTIVO[ext]+" Si lo abres, nunca escribas una contraseña ni datos de pago en la página que muestre.";
       } else {
         clase="v-neutro"; icono="?"; titulo="Sin firma — probablemente texto plano";
@@ -3045,36 +3051,36 @@ function analizar(bytes, nombreArchivo, tam){
       }
     } else {
       clase="v-mal"; icono="✕"; titulo="Debería tener firma y no la tiene"; resEs="res-mal";
-      detalle="Un ."+ext+" auténtico empieza con una firma reconocible, y este archivo no la tiene. Puede estar corrupto, o no ser en realidad un ."+ext+". Sospecha.";
+      detalle="Un ."+escaparHTML(ext)+" auténtico empieza con una firma reconocible, y este archivo no la tiene. Puede estar corrupto, o no ser en realidad un ."+escaparHTML(ext)+". Sospecha.";
       mostrarCareo=true;
     }
   } else if (esTexto){
     // dice ser texto pero tiene firma binaria
     clase="v-mal"; icono="✕"; titulo="Dice ser texto, pero es binario"; resDice="res-mal"; resEs="res-mal";
-    detalle="El nombre sugiere texto (."+ext+") pero por dentro es un "+firma.nombre+". Incoherente: revisa por qué.";
+    detalle="El nombre sugiere texto (."+escaparHTML(ext)+") pero por dentro es un "+firma.nombre+". Incoherente: revisa por qué.";
   } else if (familia && familia.includes(firma.id)){
     clase="v-ok"; icono="✓"; resDice="res-ok"; resEs="res-ok";
     // El verde solo dice que extensión y contenido coinciden. NO dice "es seguro".
     const conActivo = EXT_CONTENIDO_ACTIVO[ext];
     titulo = conActivo ? "Coincide, pero no bajes la guardia" : "Cuadra: es lo que dice ser";
-    detalle="La extensión ."+ext+" coincide con el formato real ("+firma.nombre+"): no hay disfraz."+
-      (firma.id==="zip" && ["docx","xlsx","pptx","apk","jar","epub","odt","docm","xlsm","pptm"].includes(ext) ? " (Los ."+ext+" son ZIP por dentro, así que la firma ZIP es la correcta.)" : "")+
+    detalle="La extensión ."+escaparHTML(ext)+" coincide con el formato real ("+firma.nombre+"): no hay disfraz."+
+      (firma.id==="zip" && ["docx","xlsx","pptx","apk","jar","epub","odt","docm","xlsm","pptm"].includes(ext) ? " (Los ."+escaparHTML(ext)+" son ZIP por dentro, así que la firma ZIP es la correcta.)" : "")+
       " Esto solo confirma el tipo de archivo, no que su contenido sea inofensivo.";
   } else {
     clase="v-mal"; icono="✕"; titulo="No cuadra: el tipo real es otro"; resDice="res-mal"; resEs="res-mal";
-    detalle="El archivo se llama «."+ext+"» pero por dentro es un "+firma.nombre+". La extensión no corresponde al formato real. Puede ser un renombrado inocente o un intento de engaño: comprueba el origen antes de abrirlo.";
+    detalle="El archivo se llama «."+escaparHTML(ext)+"» pero por dentro es un "+firma.nombre+". La extensión no corresponde al formato real. Puede ser un renombrado inocente o un intento de engaño: comprueba el origen antes de abrirlo.";
     mostrarCareo=true;
   }
 
   // ---- Avisos secundarios: se suman al veredicto, no lo sustituyen ----
   if (doble && !doble.peligrosa){
     avisos.push(["ambar","Doble extensión",
-      "El nombre tiene dos extensiones (."+doble.senuelo+"."+doble.real+"). Windows mostraría solo «"+doble.visible+
+      "El nombre tiene dos extensiones (."+escaparHTML(doble.senuelo)+"."+escaparHTML(doble.real)+"). Windows mostraría solo «"+escaparHTML(doble.visible)+
       "». No es una extensión ejecutable conocida, pero el patrón es el mismo que usan los atacantes: comprueba el origen."]);
   }
   if (EXT_MACRO.has(ext)){
     avisos.push(["rojo","Formato con macros",
-      "Un ."+ext+" está pensado para llevar macros, que son código que se ejecuta dentro de Office. "+
+      "Un ."+escaparHTML(ext)+" está pensado para llevar macros, que son código que se ejecuta dentro de Office. "+
       "Si no esperabas macros, no pulses «Habilitar contenido»: es el paso que da vía libre al malware."]);
   }
   if (EXT_CONTENIDO_ACTIVO[ext] && clase === "v-ok"){

@@ -979,6 +979,12 @@ const ESQUEMAS_NO_WEB = {
     texto:"Es un esquema heredado de Internet Explorer que ejecuta código VBScript. Los navegadores actuales no lo ejecutan, pero quien lo envía pretendía ejecutar algo en tu equipo: trátalo como sospechoso."},
   file: {clase:"aviso", titulo:"Enlace file: no verificable desde aquí",
     texto:"Apunta a un archivo de tu propio equipo o de otro de la red, no a una web: no hay dominio que analizar. Si apunta a otro equipo (<code>file://servidor/…</code>), abrirlo puede hacer que Windows se conecte a él. No lo abras si no sabes qué es."},
+  mailto: {clase:"aviso", titulo:"Enlace mailto: abre tu programa de correo",
+    texto:"No es una web: al pulsarlo se abre un correo nuevo dirigido a la dirección del enlace. Es la forma típica de que respondas al estafador desde tu propia cuenta. Mira a quién escribirías antes de enviar nada. (Antes esta herramienta lo leía como una web con usuario \"mailto\" y analizaba el dominio del buzón.)"},
+  tel: {clase:"aviso", titulo:"Enlace tel: inicia una llamada",
+    texto:"No es una web: al pulsarlo, el teléfono marca el número del enlace. Los fraudes por SMS y correo lo usan para que llames a un falso soporte. Busca el teléfono oficial por tu cuenta."},
+  sms: {clase:"aviso", titulo:"Enlace sms: prepara un mensaje",
+    texto:"No es una web: al pulsarlo, se prepara un SMS al número del enlace, a veces con el texto ya escrito. Revisa número y texto antes de enviarlo: algunos fraudes cobran por mensaje enviado."},
   blob: {clase:"aviso", titulo:"Enlace blob: no verificable desde aquí",
     texto:"Es contenido que generó otra página y que solo existe mientras esa página sigue abierta. Fuera de ella no apunta a nada que se pueda comprobar desde aquí."}
 };

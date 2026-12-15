@@ -42,3 +42,13 @@ test("control: un .html con un ejecutable dentro sigue en rojo", () => {
   const r = verificar("factura.html", [0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00, 0x00, 0x00]);
   assert.equal(r.clase, "veredicto v-mal");
 });
+
+// ---- A6: el nombre del archivo lo elige el atacante: se escapa ----
+test("A6: un nombre con HTML no inyecta etiquetas (doble extensión y firma que no casa)", () => {
+  const MZ = [0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00, 0x00, 0x00];
+  for (const nombre of ["factura<img src=x onerror=alert(1)>.pdf.exe", "x.p<b>df", "informe.<i>x</i>"]) {
+    const r = verificar(nombre, MZ);
+    assert.doesNotMatch(r.texto + r.avisos, /<img|<b>df|<i>x/, nombre);
+  }
+  assert.match(verificar("factura<b>.pdf.exe", MZ).texto, /factura&lt;b&gt;\.pdf\.exe/);
+});

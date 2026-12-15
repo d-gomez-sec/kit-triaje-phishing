@@ -212,3 +212,14 @@ test("TR39: esqueleto contra esqueleto de la marca — ıcloud.com (ı sin punto
   for (const u of ["ıcloud.com", "icǀoud.com"]) assert.match(detectar(u).texto, /Ataque homógrafo/, u);
   assert.equal(Number(detectar("icloud.com").score), 0);
 });
+
+// ---- A5: mailto:, tel:, sms: ----
+for (const [u, titulo] of [["mailto:a@b.com", /mailto: abre tu programa de correo/], ["mailto:soporte@paypal-seguro.com?subject=Hola", /mailto:/],
+                           ["tel:+34600000000", /tel: inicia una llamada/], ["sms:+34600000000?body=SI", /sms: prepara un mensaje/]]) {
+  test("A5: " + u + " → aviso propio, no se lee como web con usuario", () => {
+    const r = detectar(u);
+    assert.equal(r.clase, "veredicto aviso");
+    assert.match(r.texto, titulo);
+    assert.doesNotMatch(r.texto, /Credenciales antes de una @/);
+  });
+}
