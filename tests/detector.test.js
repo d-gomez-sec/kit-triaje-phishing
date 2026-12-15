@@ -89,13 +89,41 @@ test("#15: «marca en subdominio» y «marca.com en subdominio» cuentan una vez
   assert.equal(Number(r.score), 60);                 // 45 (marca en subdominio) + 15 (TLD), no 105
   assert.equal(r.senales.filter(h => h.includes("no suma de nuevo")).length, 1);
   assert.equal(r.clase, "veredicto peligro");        // el veredicto sigue siendo «fraudulento»
+  assert.equal(r.nivel, "RIESGO ALTO");               // y el nivel, explícito
 });
-test("#15: la puntuación es la suma de lo que se muestra", () => {
-  for (const u of ["google.com.evil.xyz", "paypal.com-login.evil.xyz", "https://paypal.com.evil.com/paypal/login", "paypa1.com", "bit.ly.evil.com"]) {
+// INVARIANTE PERMANENTE: para cualquier URL, la puntuación es la suma (con tope 100) del desglose.
+// Si alguien añade una señal o una regla de agrupación, este test le obliga a mostrar lo que suma.
+const MUESTRA = ["google.com.evil.xyz", "paypal.com-login.evil.xyz", "https://paypal.com.evil.com/paypal/login", "paypa1.com",
+  "bit.ly.evil.com", "pаypal.com", "pаypаl.com", "аррӏе.com", "xn--80ak6aa92e.com", "https://paypal.com@bit.ly/paypal-login",
+  "españa.es", "bit.ly", "login-paypal-secure.xyz", "http://192.168.1.1:8080/login", "santander.es.evil.xyz"];
+test("INVARIANTE: la puntuación es la suma de lo que se muestra (toda la muestra)", () => {
+  for (const u of MUESTRA) {
     const r = detectar(u);
     assert.equal(Math.min(100, suma(r)), Number(r.score), u);
   }
 });
 test("#15: marca.es en subdominio se nombra como .es", () => {
   assert.ok(detectar("santander.es.evil.xyz").senales.some(h => h.includes("santander.es</code> aparece como subdominio")));
+});
+
+// ---- Homógrafos: caracteres sublineales (40 el primero, +10 cada uno más, tope 80) ----
+const subtotalCaracteres = r => r.senales.filter(h => /Posición \d+:/.test(h))
+  .reduce((a, h) => a + Number(h.match(/^<span class='puntos'>\+(\d+)/)[1]), 0);
+for (const [u, n, esperado] of [["pаypal.com", 1, 40], ["pаypаl.com", 2, 50], ["аррӏе.com", 5, 80]]) {
+  test("homógrafos: " + n + " carácter(es) confundible(s) → subtotal de caracteres " + esperado, () => {
+    const r = detectar(u);
+    assert.equal(r.senales.filter(h => /Posición \d+:/.test(h)).length, n);
+    assert.equal(subtotalCaracteres(r), esperado);
+    assert.equal(r.clase, "veredicto peligro");
+  });
+}
+test("homógrafos: аррӏе.com (y su punycode) se detecta como ataque homógrafo, no como typosquatting", () => {
+  for (const u of ["аррӏе.com", "xn--80ak6aa92e.com"]) {
+    const r = detectar(u);
+    assert.match(r.texto, /Ataque homógrafo/, u);
+    assert.ok(r.senales.some(h => h.includes("imita a <code>apple</code>")), u);
+  }
+});
+test("homógrafos: un IDN legítimo con tilde no llega a rojo", () => {
+  for (const u of ["españa.es", "münchen.de", "café.com"]) assert.notEqual(detectar(u).clase, "veredicto peligro", u);
 });

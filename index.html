@@ -1811,6 +1811,7 @@ content-type: text/html`;
    ===================================================================== */
 const CONFUSABLES = {
   "а":"a","е":"e","о":"o","р":"p","с":"c","у":"y","х":"x","і":"i","ѕ":"s",
+  "ӏ":"l","Ӏ":"l",   // palochka cirílica (U+04CF, U+04C0): la "l" de аррӏе.com, el homógrafo clásico de apple
   "ј":"j","һ":"h","ԁ":"d","ԛ":"q","ԝ":"w","ь":"b","г":"r","п":"n","м":"m",
   "т":"t","к":"k","в":"b","н":"h","л":"n","и":"u","ё":"e","й":"n","ц":"u",
   "ѡ":"w","ѵ":"v","ҫ":"c","ә":"e","ғ":"f","ұ":"y","ө":"o",
@@ -2196,15 +2197,15 @@ function analizar(){
       let tipo=null;
       if (invisible){
         tipo="invisible"; nInvisibles++;
-        senal(50,"Posición "+(posGlobal+1)+": carácter INVISIBLE "+cp+" — "+INVISIBLES[cpNum]+".","s-invisible");
+        senal(50,"Posición "+(posGlobal+1)+": carácter INVISIBLE "+cp+" — "+INVISIBLES[cpNum]+".","s-invisible","caracteres");
       } else if (noAscii && (info.mezclada || peligrosaPorMarca)){
         // Solo es ataque si hay mezcla o si la etiqueta entera imita una marca
         if (conf!==null){
           tipo="mala"; nConfusables++;
-          senal(40,"Posición "+(posGlobal+1)+": <code>"+escaparHTML(ch)+"</code> ("+cp+", "+script+") — imita a <code>"+conf+"</code>"+(info.mezclada?" en una etiqueta con alfabetos mezclados":"")+".");
+          senal(40,"Posición "+(posGlobal+1)+": <code>"+escaparHTML(ch)+"</code> ("+cp+", "+script+") — imita a <code>"+conf+"</code>"+(info.mezclada?" en una etiqueta con alfabetos mezclados":"")+".","","caracteres");
         } else if (script!=="Latino"){
           tipo="mala"; nConfusables++;
-          senal(30,"Posición "+(posGlobal+1)+": <code>"+escaparHTML(ch)+"</code> ("+cp+", "+script+") — carácter no latino infiltrado entre latinos.");
+          senal(30,"Posición "+(posGlobal+1)+": <code>"+escaparHTML(ch)+"</code> ("+cp+", "+script+") — carácter no latino infiltrado entre latinos.","","caracteres");
         }
       } else if (noAscii && info.puraNoLatina){
         tipo="idn";  // se pinta en ámbar, sin puntos: IDN coherente
@@ -2433,9 +2434,21 @@ function analizar(){
   /* ---- Misma evidencia, una sola vez (#15) ---- */
   const mejorDe = {};
   for (const s of senales) if (s.familia && (!mejorDe[s.familia] || s.puntos > mejorDe[s.familia].puntos)) mejorDe[s.familia] = s;
-  for (const s of senales) if (s.familia && mejorDe[s.familia] !== s){
+  for (const s of senales) if (s.familia && s.familia !== "caracteres" && mejorDe[s.familia] !== s){
     s.puntos = 0;
     s.html += " <i>Es la misma evidencia que otra señal de arriba: no suma de nuevo.</i>";
+  }
+  /* Caracteres sospechosos: cada uno es evidencia propia (el glifo), pero el
+     segundo aporta menos que el primero. Sublineal: el más grave cuenta entero,
+     cada uno más suma 10, y el grupo no pasa de 80. El esqueleto y la mezcla de
+     alfabetos describen la palabra, no el glifo: van aparte y no entran aquí. */
+  const TOPE_CARACTERES = 80, EXTRA_CARACTER = 10;
+  let acumulado = 0;
+  for (const s of senales.filter(x => x.familia === "caracteres").sort((a, b) => b.puntos - a.puntos)){
+    const aporte = Math.min(acumulado === 0 ? s.puntos : EXTRA_CARACTER, TOPE_CARACTERES - acumulado);
+    if (acumulado > 0) s.html += aporte > 0 ? " <i>Carácter adicional: suma " + aporte + ".</i>" : " <i>Tope de caracteres alcanzado: no suma.</i>";
+    s.puntos = aporte;
+    acumulado += aporte;
   }
 
   /* ---- Puntuación ---- */
