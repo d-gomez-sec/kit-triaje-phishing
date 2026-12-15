@@ -275,3 +275,11 @@ test("#12 cruce: AAR sin DMARC → veredicto del proveedor", () => {
   app.analizar();
   assert.ok(app.ids.listaBanderas.hijos.some(h => h.innerHTML.includes("no dice sobre qué dominio")));
 });
+test("ficha: el From recibido según Proton (X-Pm-Original-From) se muestra, sin tocar el veredicto", () => {
+  const app = cargar("analizador-cabeceras.html");
+  app.ids.entrada = { value: EJ };
+  app.analizar();
+  assert.ok(app.ids.ficha.hijos.some(h => h.innerHTML.includes("X-Pm-Original-From") && h.innerHTML.includes("no-reply_at_g2a_com_abcdef@passinbox.com")));
+  const sin = analizarCompleto(sinCabecera(EJ, "X-Pm-Original-From"));
+  assert.equal(sin.veredicto, analizarCompleto(EJ).veredicto);
+});

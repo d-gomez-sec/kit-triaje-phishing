@@ -1340,6 +1340,10 @@ function analizar(){
   [["Asunto", subj],["Fecha", primera(H,"date")],["Message-Id", primera(H,"message-id")],
    ["Para", extraerDireccion(primera(H,"to"))],
    ["Remitente original (declarado)", fromOriginal],
+   // Proton: el From que LLEGÓ, antes de que lo restaurara para mostrarlo. Explica
+   // por qué su AR habla del dominio del alias. Solo informativo: no toca el veredicto
+   // (y es una cabecera que, en principio, cualquiera puede escribir).
+   ["From recibido, según Proton (X-Pm-Original-From)", extraerDireccion(primera(H,"x-pm-original-from"))],
    ["Saltos Received", String(received.length)]
   ].forEach(([k,v])=>{
     if (!v) return;
