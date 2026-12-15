@@ -52,3 +52,23 @@ test("A6: un nombre con HTML no inyecta etiquetas (doble extensión y firma que 
   }
   assert.match(verificar("factura<b>.pdf.exe", MZ).texto, /factura&lt;b&gt;\.pdf\.exe/);
 });
+
+// ---- B4: ramas que no tenían test ----
+const MZ = [0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00, 0x00, 0x00];
+const ZIP = (flags) => [0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, flags, 0x00, 0, 0, 0, 0];
+test("doble extensión peligrosa (factura.pdf.exe con un ejecutable dentro) → rojo, nombra el señuelo", () => {
+  const r = verificar("factura.pdf.exe", MZ);
+  assert.equal(r.clase, "veredicto v-mal");
+  assert.match(r.texto, /aparenta ser un \.pdf/);
+});
+test("doble extensión no ejecutable (informe.pdf.txt) → aviso ámbar de doble extensión", () => {
+  const r = verificar("informe.pdf.txt", "hola");
+  assert.match(r.avisos, /Doble extensión/);
+});
+test("ZIP con el bit de cifrado → aviso de comprimido con contraseña; sin el bit, no", () => {
+  assert.match(verificar("docs.zip", ZIP(0x01)).avisos, /protegido con contraseña/);
+  assert.doesNotMatch(verificar("docs.zip", ZIP(0x00)).avisos, /protegido con contraseña/);
+});
+test("formato con macros (.docm, firma ZIP correcta) → aviso rojo de macros", () => {
+  assert.match(verificar("contrato.docm", ZIP(0x00)).avisos, /Formato con macros/);
+});

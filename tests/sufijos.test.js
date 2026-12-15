@@ -20,3 +20,15 @@ test("registrable() respeta los sufijos de dos niveles", () => {
     assert.equal(registrable("paypal.com."), "paypal.com");
   }
 });
+
+test("el detector USA la tabla: partirDominio respeta los sufijos de dos niveles", () => {
+  // La identidad de la tabla no basta: partirDominio podría ignorarla.
+  const { partirDominio } = cargar("detector-homografos-v4.html");
+  for (const [host, efectivo, principal] of [["login.santander.co.uk", "santander.co.uk", "santander"],
+                                             ["www.caixabank.com.es", "caixabank.com.es", "caixabank"],
+                                             ["paypal.com", "paypal.com", "paypal"]]) {
+    const p = partirDominio(host);
+    assert.equal(p.efectivo, efectivo, host);
+    assert.equal(p.principal, principal, host);
+  }
+});

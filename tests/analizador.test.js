@@ -8,7 +8,8 @@ function analizar(cabeceras) {
   const app = cargar("analizador-cabeceras.html");
   app.ids.entrada = { value: cabeceras };
   app.analizar();
-  const t = el => (el.textContent || el.innerHTML);
+  // Las dos juntas: si una rama futura rellena ambas, no se pierde ninguna.
+  const t = el => (el.textContent || "") + (el.innerHTML || "");
   return {
     franja: t(app.ids.franjaRemitentes),
     veredicto: app.ids.veredictoGlobal.className,
@@ -108,11 +109,12 @@ test("proveedor bajo .co.jp: un salto 'by phish.co.jp' no entra en la zona", () 
     "from y (y [203.0.113.8]) by phish.co.jp; Mon, 14 Dec 2026 10:00:01 +0000"]);
   assert.deepEqual({...app.zonaDeConfianza(rec)}, { dominio: "provider.co.jp", n: 1 });
 });
-test("LÍMITE CONOCIDO: si tu proveedor no escribe AR, una inyectada con su nombre se toma por suya",
-  { todo: "no se puede distinguir solo con las cabeceras" }, () => {
+// LÍMITE CONOCIDO, afirmado tal cual es hoy (antes era un test "todo" que pasaba con
+// cualquier valor). Si un día se cierra el hueco, este test FALLA y obliga a actualizarlo.
+test("LÍMITE CONOCIDO: si tu proveedor no escribe AR, una inyectada con su nombre se toma por suya (hoy: verde)", () => {
   const sinAR = BASE.filter(l => !l.startsWith("Authentication-Results")).concat(
     "Authentication-Results: mx.google.com; dmarc=pass header.from=paypal.com").join("\n");
-  assert.notEqual(analizar(sinAR).veredicto, "veredicto-global vg-ok");
+  assert.equal(analizar(sinAR).veredicto, "veredicto-global vg-ok");
 });
 
 test("esNombreHost: tabla de casos (cada condición tiene al menos un caso que solo ella descarta)", () => {

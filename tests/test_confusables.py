@@ -22,6 +22,11 @@ class TablaUnicode(unittest.TestCase):
         # resultado puede cambiar (Python 3.14 trae Unicode 16 y añade U+16D63).
         # Si coincide, perfecto. Si no coincide y la versión es otra, no es un fallo
         # de la tabla: se salta y se dice por qué. Con la MISMA versión, falla.
+        # En la CI (GitHub pone CI=true) no se salta nunca: si alguien sube la versión
+        # de Python sin regenerar la tabla, el job falla en vez de quedar verde.
+        if not iguales and os.environ.get("CI"):
+            self.fail("unicodedata %s ≠ %s (versión de generación): regenerar la tabla o fijar el Python de la CI"
+                      % (unicodedata.unidata_version, VERSION_GENERADA))
         if not iguales and unicodedata.unidata_version != VERSION_GENERADA:
             self.skipTest("tabla generada con unicodedata %s; este Python trae %s y da otro resultado. "
                           "La CI la comprueba con la versión buena." % (VERSION_GENERADA, unicodedata.unidata_version))

@@ -11,9 +11,6 @@ _spec.loader.exec_module(kit)
 class AmbitoSelector(unittest.TestCase):
     """#16: las comas dentro de :is(), :not(), :where() o [atributo] no separan selectores."""
 
-    def partes(self, sel):
-        return [p.strip() for p in kit.ambito_selector(sel, "#app0").strip().split("\n")[-1].split(", #app0")]
-
     def test_coma_dentro_de_is(self):
         self.assertEqual(kit.ambito_selector(":is(.a, .b) p", "#app0").strip(), "#app0 :is(.a, .b) p")
 
