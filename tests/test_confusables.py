@@ -29,6 +29,8 @@ class TablaUnicode(unittest.TestCase):
         self.assertEqual(tabla["\u0448"], "w")   # ш
         self.assertEqual(tabla["\u0269"], "i")   # ɩ, iota latina
         self.assertNotIn("\u00F1", tabla)        # ñ no es una imitación: españa.es es legítimo
+        self.assertEqual(tabla["\u13B3"], "w")   # Ꮃ cheroqui MAYÚSCULA: es la que llega (casefold)
+        self.assertNotIn("\uAB83", tabla)        # ꮃ minúscula: el navegador la pliega a Ꮃ, nunca llega
         self.assertRegex(version, r"^\d+\.\d+\.\d+$")
 
     def test_la_tabla_manual_no_repite_claves_de_unicode(self):

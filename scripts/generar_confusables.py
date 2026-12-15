@@ -5,7 +5,7 @@
 # suplantaciones) que pueden quedar en un nombre de dominio y se parecen a UNA
 # letra o dígito ASCII:
 #   - origen: un solo carácter no ASCII, letra o número, que no cambia al
-#     aplicarle NFKC + minúsculas (lo que hace el navegador con un dominio IDN);
+#     aplicarle NFKC + casefold (lo que hace el navegador con un dominio IDN);
 #   - destino: una sola letra o dígito ASCII.
 # Lo demás (secuencias como "rn", mayúsculas, símbolos) no puede aparecer en un
 # dominio tal cual, o ya lo cubren otras reglas del detector.
@@ -16,6 +16,16 @@ DATOS = os.path.join(RAIZ, "datos", "confusables.txt")
 DETECTOR = os.path.join(RAIZ, "herramientas", "detector-homografos-v4.html")
 INICIO = "/* <CONFUSABLES-UNICODE> */"
 FIN = "/* </CONFUSABLES-UNICODE> */"
+
+
+def estable_en_dominio(ch):
+    # Lo que hace el navegador con un dominio IDN (UTS #46) es, en esencia,
+    # NFKC + plegado de mayúsculas (casefold, NO lower): un carácter solo puede
+    # llegar al detector si queda igual tras eso. Con lower() se colaban 13
+    # entradas que el navegador convierte en otra cosa (la "o estrecha" cirílica,
+    # las minúsculas cheroqui, que se pliegan a MAYÚSCULAS) y se perdían las que
+    # sí llegan. tests/detector.test.js lo comprueba contra new URL() de verdad.
+    return unicodedata.normalize("NFKC", unicodedata.normalize("NFKC", ch).casefold()) == ch
 
 
 def entradas(ruta=DATOS):
@@ -32,7 +42,7 @@ def entradas(ruta=DATOS):
             destino = "".join(chr(int(x, 16)) for x in m.group(2).split())
             if ord(origen) < 128 or not re.fullmatch(r"[A-Za-z0-9]", destino):
                 continue
-            if unicodedata.normalize("NFKC", origen).lower() != origen:
+            if estable_en_dominio(origen) is False:
                 continue
             if unicodedata.category(origen)[0] not in "LN":
                 continue

@@ -152,12 +152,35 @@ test("Unicode: imitaciones que antes no se reconocían como letra de la marca", 
     assert.ok(detectar(u).senales.some(h => h.includes("Suplantación") && h.includes(marca)), u);
   }
 });
-test("typosquat: se mide también sin esqueleto (netfɩix no baja por la regla ii→u)", () => {
-  assert.equal(detectar("netfɩix.com").nivel, "RIESGO MEDIO");
-  assert.ok(detectar("netfɩix.com").senales.some(h => h.includes("distancia 1")));
+test("PERMANENTE: netfɩix.com = 40, typosquatting de netflix a distancia 1", () => {
+  const r = detectar("netfɩix.com");
+  assert.equal(Number(r.score), 40);
+  assert.ok(r.senales.some(h => h.includes("distancia 1") && h.includes("<code>netflix</code>")), r.senales.join(" | "));
 });
-test("icloud.com (la marca real) ya no da señal: el esqueleto «cl→d» la alejaba de sí misma", () => {
-  assert.equal(detectar("icloud.com").nivel, "LIMPIO");
+test("PERMANENTE: icloud.com (la marca real) = 0, sin señales", () => {
+  const r = detectar("icloud.com");
+  assert.equal(Number(r.score), 0);
+  assert.equal(r.senales.length, 0);
+});
+test("ancho completo y mayúsculas: el navegador los convierte en paypal.com, y así se analizan", () => {
+  // new URL() aplica UTS #46 (NFKC + casefold) antes de que el detector vea nada.
+  for (const u of ["ｐａｙｐａｌ.com", "ＰＡＹＰＡＬ.com", "PayPal.com"]) {
+    const r = detectar(u), base = detectar("paypal.com");
+    assert.deepEqual([r.nivel, r.score, r.senales], [base.nivel, base.score, base.senales], u);
+  }
+  assert.match(detectar("ｐаｙｐａｌ.com").texto, /Ataque homógrafo/);   // con una а cirílica en medio
+});
+test("cada carácter de CONFUSABLES_UNICODE llega tal cual al detector tras la normalización REAL de new URL()", () => {
+  // Ata el filtro del script (NFKC + casefold) a lo que hace el navegador: si una
+  // entrada no sobreviviera, sería código muerto y la que sí llega no estaría.
+  const app = cargar("detector-homografos-v4.html");
+  const llega = et => { try {
+    const h = new URL("http://" + et + ".com").hostname.split(".")[0];
+    return (h.startsWith("xn--") ? app.decodePunycode(h.slice(4)) : h) === et;
+  } catch (e) { return false; } };
+  // Entre letras latinas; las de derecha a izquierda, solas (regla Bidi de IDNA).
+  const fallan = Object.keys(app.leer("CONFUSABLES_UNICODE")).filter(k => !llega("a" + k + "b") && !llega(k));
+  assert.deepEqual(fallan, []);
 });
 test("IDN legítimos siguen limpios con la tabla ampliada", () => {
   for (const u of ["españa.es", "münchen.de", "café.com", "почта.рф", "ελληνικά.gr", "straße.de", "ñandú.com"])

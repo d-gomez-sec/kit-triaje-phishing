@@ -255,9 +255,10 @@ test("#12: tu proveedor dice arc=fail → la AAR no se usa", () => {
   assert.match(analizarCompleto(AAR_FALLA.replace("arc=pass smtp.remote-ip", "arc=fail smtp.remote-ip")).titulo, /veredicto de tu proveedor/);
 });
 // From SIN RESTAURAR (sintetizado del mensaje real): From visible = alias inverso, sin X-Pm-Original-From.
-// X-Simplelogin-Original-From NO viene siempre: según un foro (no confirmado) es un ajuste de
-// SimpleLogin desactivado por defecto. Sin ella, esta fixture cae en la degradación (proveedor, ámbar),
-// que puede ser el caso MÁS frecuente, no un borde.
+// X-Simplelogin-Original-From: con alias de Proton Pass (el caso del mensaje real) llega.
+// Según un foro (no confirmado), en SimpleLogin independiente es un ajuste que puede venir
+// desactivado; sin ella, esta fixture cae en la degradación (proveedor, ámbar). Ese caso no
+// se ha podido medir.
 // Es lo que vería un proveedor que escribe arc.chain pero NO restaura el From como Proton.
 // OJO: no es "SimpleLogin → Gmail": Gmail no escribe arc.chain, así que ahí #12 ni se intenta.
 // Y con el mensaje REAL (Proton) el cruce pasa por el From visible, que ya existía antes:
