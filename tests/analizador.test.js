@@ -173,12 +173,12 @@ test("AR inyectada con un método que tu proveedor no evaluó: declarada, no cue
 });
 
 // ---- Reenvío verificado (solo con prueba del proveedor) ----
-test("ejemplo real incluido (SimpleLogin → Proton): reenvío verificado y ARC usado", () => {
+test("ejemplo real incluido (SimpleLogin → Proton, G2A): reenvío verificado y ARC usado", () => {
   const app = cargar("analizador-cabeceras.html");
   const r = analizar(app.leer("EJEMPLO"));
   assert.match(r.franja, /reenvío <b>verificado<\/b>/);
   assert.equal(r.veredicto, "veredicto-global vg-ok");
-  assert.ok(r.banderas.some(b => b.startsWith("bandera b-verde") && b.includes("notice.aliexpress.com")));
+  assert.ok(r.banderas.some(b => b.startsWith("bandera b-verde") && b.includes("g2a.com")));
 });
 test("DKIM de un reenviador en la AR del proveedor (formato Gmail header.i) lo verifica", () => {
   const r = analizar(con().replace("smtp.mailfrom=evil.example;", "smtp.mailfrom=evil.example; dkim=pass header.i=@passinbox.com header.s=dkim;"));
@@ -221,15 +221,17 @@ function analizarCompleto(cabeceras) {
   };
 }
 const EJ = cargar("analizador-cabeceras.html").leer("EJEMPLO");
-const AAR_FALLA = EJ.replace("dmarc=pass (p=quarantine dis=none) header.from=notice.aliexpress.com",
-                             "dmarc=fail (p=quarantine dis=none) header.from=notice.aliexpress.com");
+const AAR_FALLA = EJ.replace("dmarc=pass (p=quarantine dis=none) header.from=g2a.com",
+                             "dmarc=fail (p=quarantine dis=none) header.from=g2a.com");
+// Quita una cabecera con sus líneas de continuación (el EJEMPLO real viene plegado)
+const sinCabecera = (txt, nombre) => txt.replace(new RegExp("^" + nombre + ":.*\\n(?:[ \\t].*\\n)*", "im"), "");
 
 test("#12: ejemplo real → veredicto del ORIGINAL, nombrando al reenviador, en veredicto y semáforos", () => {
   const r = analizarCompleto(EJ);
   assert.equal(r.veredicto, "veredicto-global vg-ok");
   assert.match(r.textoVeredicto, /remitente original, conservado por ARC a través de <b>simplelogin\.co<\/b>/);
   assert.match(r.titulo, /remitente original.*simplelogin\.co/);
-  assert.ok(r.semaforos.find(x => x.includes("DMARC")).includes("notice.aliexpress.com"));
+  assert.ok(r.semaforos.find(x => x.includes("DMARC")).includes("g2a.com"));
 });
 test("#12: el original falló DMARC → rojo, aunque tu proveedor diga dmarc=pass del reenviador", () => {
   const r = analizarCompleto(AAR_FALLA);
@@ -238,12 +240,12 @@ test("#12: el original falló DMARC → rojo, aunque tu proveedor diga dmarc=pas
   assert.ok(r.semaforos.find(x => x.includes("DMARC")).startsWith("luz mal"));
 });
 test("#12: arc=pass sin AAR → veredicto de tu proveedor", () => {
-  const r = analizarCompleto(EJ.split("\n").filter(l => !/^arc-authentication-results/i.test(l)).join("\n"));
+  const r = analizarCompleto(sinCabecera(EJ, "Arc-Authentication-Results"));
   assert.match(r.titulo, /veredicto de tu proveedor/);
   assert.match(r.textoVeredicto, /Remitente autenticado/);
 });
 test("#12: dos AAR con el mismo i → no se usa ninguna", () => {
-  const dup = AAR_FALLA.replace(/^(Arc-Authentication-Results:.*)$/m, "$1\nArc-Authentication-Results: i=1; x; dmarc=pass header.from=notice.aliexpress.com");
+  const dup = AAR_FALLA.replace(/^(Arc-Authentication-Results:)/m, "Arc-Authentication-Results: i=1; x; dmarc=pass header.from=g2a.com\n$1");
   assert.match(analizarCompleto(dup).titulo, /veredicto de tu proveedor/);
 });
 test("#12: sellador que no es reenviador conocido → veredicto de tu proveedor", () => {
@@ -253,19 +255,19 @@ test("#12: tu proveedor dice arc=fail → la AAR no se usa", () => {
   assert.match(analizarCompleto(AAR_FALLA.replace("arc=pass smtp.remote-ip", "arc=fail smtp.remote-ip")).titulo, /veredicto de tu proveedor/);
 });
 test("#12 cruce: From reescrito al alias (≠ header.from de la AAR) → veredicto del proveedor y se dice por qué", () => {
-  const r = analizarCompleto(AAR_FALLA.replace(/^From: .*$/m, "From: AliExpress <ra+abc@passinbox.com>"));
+  const r = analizarCompleto(AAR_FALLA.replace(/^From: .*$/m, "From: G2A.COM <no-reply_at_g2a_com_abcdef@passinbox.com>"));
   assert.match(r.titulo, /veredicto de tu proveedor/);
   const app = cargar("analizador-cabeceras.html");
-  app.ids.entrada = { value: AAR_FALLA.replace(/^From: .*$/m, "From: AliExpress <ra+abc@passinbox.com>") };
+  app.ids.entrada = { value: AAR_FALLA.replace(/^From: .*$/m, "From: G2A.COM <no-reply_at_g2a_com_abcdef@passinbox.com>") };
   app.analizar();
   const banderas = app.ids.listaBanderas.hijos.map(h => h.className + " " + h.innerHTML);
   assert.ok(banderas.some(b => b.startsWith("bandera b-ambar") && b.includes("No coinciden")));
   // Se sigue enseñando lo que declara la AAR, como declarado
-  assert.ok(banderas.some(b => b.includes("sin garantía") && b.includes("dmarc=fail (notice.aliexpress.com)")));
+  assert.ok(banderas.some(b => b.includes("sin garantía") && b.includes("dmarc=fail (g2a.com)")));
   assert.ok(!banderas.some(b => b.startsWith("bandera b-verde") && b.includes("ARC")));
 });
 test("#12 cruce: AAR sin DMARC → veredicto del proveedor", () => {
-  const sinDmarc = EJ.replace(/dmarc=pass \(p=quarantine dis=none\) header\.from=notice\.aliexpress\.com; /, "");
+  const sinDmarc = EJ.replace(/dmarc=pass \(p=quarantine dis=none\) header\.from=g2a\.com; /, "");
   assert.notEqual(sinDmarc, EJ);
   assert.match(analizarCompleto(sinDmarc).titulo, /veredicto de tu proveedor/);
   const app = cargar("analizador-cabeceras.html");

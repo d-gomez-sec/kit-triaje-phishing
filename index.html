@@ -1359,26 +1359,75 @@ function escaparHTML(s){
    6. EJEMPLO REAL EMBEBIDO (el correo AliExpress→SES→SimpleLogin→Proton,
    anonimizado). Sirve para aprender sin tener un correo a mano.
    ===================================================================== */
-const EJEMPLO = `Return-Path: <sl.reescrito.fyy2xbixcd4f4@passinbox.com>
+/* EJEMPLO: cabeceras REALES (SimpleLogin → Proton, compra en G2A, junio 2026),
+   anonimizadas solo en datos personales: dirección del usuario, su alias, el
+   número de pedido del Subject, el token del Return-Path, X-Simplelogin-Emaillog-Id,
+   el sufijo del alias inverso y el Message-Id. Se ha quitado X-Pm-Spam (opaco).
+   Dominios, líneas From, orden, plegado y Authentication-Results: intactos.
+   Fíjate: el From que llegó era el alias inverso (X-Pm-Original-From, y el DMARC
+   de Proton sobre passinbox.com); el From visible lo restauró Proton.
+   tests/analizador.test.js lo usa como test de regresión. */
+const EJEMPLO = `Return-Path: <sl.anonimizado.abcdefghij@passinbox.com>
+X-Original-To: usuario@proton.me
 Delivered-To: usuario@proton.me
-Authentication-Results: mail.protonmail.ch; dkim=pass (Good 1024 bit rsa-sha256 signature) header.d=passinbox.com header.a=rsa-sha256
-Authentication-Results: mail.protonmail.ch; dmarc=pass (p=quarantine dis=none) header.from=passinbox.com
+Authentication-Results: mail.protonmail.ch; dkim=pass (Good 1024 bit
+    rsa-sha256 signature) header.d=passinbox.com header.a=rsa-sha256
+Authentication-Results: mail.protonmail.ch; dmarc=pass (p=quarantine dis=none)
+ header.from=passinbox.com
 Authentication-Results: mail.protonmail.ch; spf=pass smtp.mailfrom=passinbox.com
-Authentication-Results: mail.protonmail.ch; arc=pass smtp.remote-ip=79.135.107.167 arc.chain=:simplelogin.co
-Received: from mail-107167.simplelogin.co (mail-107167.simplelogin.co [79.135.107.167]) (using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)) by mailinzur1015.protonmail.ch (Postfix) with ESMTPS id 4gLlrb1tb5z9vNQR for <usuario@proton.me>; Thu, 21 May 2026 11:03:27 +0000 (UTC)
-Arc-Authentication-Results: i=1; mail.protonmail.ch; dkim=pass (Good 1024 bit rsa-sha256 signature) header.d=notice.aliexpress.com header.a=rsa-sha256; dkim=pass (Good 1024 bit rsa-sha256 signature) header.d=amazonses.com header.a=rsa-sha256; dmarc=pass (p=quarantine dis=none) header.from=notice.aliexpress.com; spf=pass smtp.mailfrom=alibaba.notice.aliexpress.com
-Dkim-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=passinbox.com; s=dkim; t=1779361407; h=from:subject:date:to; bh=...; b=...
-Subject: Paquete 28018000771518699 entregado
-Message-Id: <010e019e4a3452c1@ap-southeast-1.amazonses.com>
-Date: Thu, 21 May 2026 11:03:23 +0000
+Authentication-Results: mail.protonmail.ch; arc=pass smtp.remote-ip=79.135.107.163
+ arc.chain=:simplelogin.co
+Authentication-Results: mail.protonmail.ch; dkim=pass (1024-bit key)
+ header.d=passinbox.com header.i=@passinbox.com header.b="f1uCxG9A"
+Received: from mail-107163.simplelogin.co (mail-107163.simplelogin.co [79.135.107.163])
+ (using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)
+  key-exchange X25519 server-signature RSA-PSS (4096 bits)) (No client certificate
+ requested) by mailinosl104.protonmail.ch (Postfix) with ESMTPS id 4gb7N92JMdz16G for
+ <usuario@proton.me>; Wed, 10 Jun 2026 14:25:13 +0000 (UTC)
+Arc-Seal: i=1; a=rsa-sha256; d=simplelogin.co; s=arc-20230626; t=1781101513; cv=none;
+ b=qecLl7YbIDHQUDrVODiCeg1b3ez0zObZp3lDu97twE5zBnnQECK2NH879LS5Tkh6ifm4AFTyjoBr0Uznl0jDqNkU79z33cZur/b3/5lJOReJNmKhCNPZ5kZyXlxgTQwte67N5qZtWqqlJN/+f3gzftpiJ/HlWIKZbas6aUFnsOHdUqyna2APs0ym5zlZc3jkd0RZDtQq6NlIMrYRh2ZRrlBBO0HPWT1rgtKIT30MROM5QW2wiYvj75WF5+yRNmm+1DPTTwG69IF+Cz5orpVBdz/kX5wjVQj5RYNT0gi0tF7q4J2dDug3EJiHXgirvnDmUQb11UOGewTU6xD9iSO8Ww==
+Arc-Message-Signature: i=1; a=rsa-sha256; d=simplelogin.co; s=arc-20230626; t=1781101513;
+ c=relaxed/simple; bh=PpJFwCRWMRVoE006az+NqL+fRL37lA7mdN9V8kNXqug=;
+ h=Date:Subject:From:To;
+ b=O+3fy+FeBEIqEjqzv6p8FSwhUsqoJFSFHOcnjdw7rKVZO/ee9orh+GBhNE7APPGMO+Zjk7uNwmB3ljOKm3SbBVuqLOu8SjVu2OQzLaKe26xeq+tr6HZxEYx6X6zoYvyYd8GoC/pq/1YZPPaTxpUgEyg0Iqi5o06q3VsZQpB+KLyBrMB+Cq3MPzfvbmi+6dXhx9auNHl/iK/SmiyUCJwQao2Y0VjSvNcIrR/y90syFtcEGWtxmM1t362U8oQekF9y+e9TbY9fRnZMNsrfYVW66UCmjcM2Y/qbLqs+B81Ok3DYzntg9lOYKgGL36DXciZb3UgUE7U+fF+QL4UMbN7EwA==
+Arc-Authentication-Results: i=1; mail.protonmail.ch; dkim=pass (Good 2048 bit
+   rsa-sha256 signature) header.d=pm.mtasv.net header.a=rsa-sha256; dkim=pass (Good 1024
+ bit rsa-sha256 signature) header.d=g2a.com header.i=no-reply@g2a.com
+ header.a=rsa-sha256; dmarc=pass (p=quarantine dis=none) header.from=g2a.com; spf=pass
+ smtp.mailfrom=pm-bounces.g2a.com; dkim=pass (2048-bit key) header.d=pm.mtasv.net
+ header.i=@pm.mtasv.net header.b=bplEAV70; dkim=pass (1024-bit key) header.d=g2a.com
+ header.i=no-reply@g2a.com header.b=IH5gbsOO
+Dkim-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=passinbox.com; s=dkim;
+ t=1781101513; h=from:from:reply-to:subject:subject:date:date:message-id:message-id:
+  to:to:cc:mime-version:mime-version:content-type:content-type:
+  content-transfer-encoding:content-transfer-encoding;
+ bh=gtG8MUiag7euDZVWszsgUvPDMmjtrjvugxvtx2gIFT0=;
+ b=f1uCxG9AyncdfS6+wUwG2l2eZRNsnoo1bHS6Vsnte3Gn461G9evPBeoopUNCs5D7E9ABkh
+ aua0uavuMyUDlW+18x3mLT/p6K1qyJobNAOb+NwOsGBUlu8UA/5DnzX/aS29ICxeDV8md1
+ d/ilsI53twjalJZguNOP8tneI7U3rrA=
+Date: Wed, 10 Jun 2026 14:25:09 +0000
+Subject: You bought Producto de ejemplo from Vendedor (00000000000000)
+Message-Id: <00000000-0000-0000-0000-000000000000@mtasv.net>
+Mime-Version: 1.0
+Content-Type: text/html
+Content-Transfer-Encoding: quoted-printable
 X-Simplelogin-Type: Forward
-X-Simplelogin-Envelope-From: 010e019e4a3452c1@alibaba.notice.aliexpress.com
-X-Simplelogin-Original-From: AliExpress <transaction@notice.aliexpress.com>
-From: AliExpress <transaction@notice.aliexpress.com>
-To: alias@passinbox.com
-Reply-To: "AliExpress" <transaction_at_notice_aliexpress_com@passinbox.com>
+X-Simplelogin-Emaillog-Id: 1000000000
+X-Simplelogin-Envelope-From: pm_bounces@pm-bounces.g2a.com
+X-Simplelogin-Original-From: G2A.COM <no-reply@g2a.com>
+X-Simplelogin-Envelope-To: alias.tienda@passinbox.com
+From: G2A.COM <no-reply@g2a.com>
+To: alias.tienda@passinbox.com
+X-Simplelogin-Unsub-Behaviour: original-behaviour
+X-Simplelogin-Want-Signing: yes
+X-Pm-Original-From: "G2A.COM - no-reply at g2a.com"
+ <no-reply_at_g2a_com_abcdef@passinbox.com>
+Reply-To: "G2A.COM - no-reply at g2a.com" <no-reply_at_g2a_com_abcdef@passinbox.com>
 X-Pm-Origin: external
-X-Pm-Spamscore: 0`;
+X-Pm-Transfer-Encryption: TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)
+X-Pm-Content-Encryption: on-delivery
+X-Pm-Spamscore: 0
+X-Pm-Spam-Action: inbox`;
 
 /* =====================================================================
    7. EVENTOS
