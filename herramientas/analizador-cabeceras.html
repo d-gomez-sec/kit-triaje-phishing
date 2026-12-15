@@ -556,7 +556,11 @@ function analizar(){
     semDiv.appendChild(div);
   });
 
-  /* Veredicto global: DMARC manda */
+  /* Veredicto global: DMARC manda.
+     Rojo solo si DMARC FALLA (fail, permerror). "none" significa que el dominio
+     no publica política DMARC: no hay respaldo, pero no es señal de fraude por
+     sí sola (#11). temperror y similares: ámbar. */
+  const DMARC_MAL = ["fail","permerror"];
   const vg = $("veredictoGlobal");
   let vgClase, vgIcono, vgTitulo, vgTexto;
   if (!auth.length){
@@ -567,7 +571,7 @@ function analizar(){
     vgClase="vg-ok"; vgIcono="✓"; vgTitulo="Remitente original autenticado";
     vgTexto="Veredicto del remitente original, conservado por ARC a través de <b>"+escaparHTML(original.reenviador)+"</b> (tu proveedor verificó ese sello). El dominio del remitente original respalda este correo. Ojo: autenticado significa que ES quien dice ser, no que sea buena gente.";
   } else if (original){
-    vgClase = (estados.dmarc || estados.spf==="fail" || estados.dkim==="fail") ? "vg-mal" : "vg-neutro";
+    vgClase = (DMARC_MAL.includes(estados.dmarc) || estados.spf==="fail" || estados.dkim==="fail") ? "vg-mal" : "vg-neutro";
     vgIcono = vgClase==="vg-mal" ? "✕" : "!";
     vgTitulo = vgClase==="vg-mal" ? "El remitente original no se autenticó" : "Autenticación del remitente original incompleta";
     vgTexto="Veredicto del remitente original, conservado por ARC a través de <b>"+escaparHTML(original.reenviador)+"</b> (tu proveedor verificó ese sello). "+
@@ -576,9 +580,12 @@ function analizar(){
   } else if (estados.dmarc==="pass"){
     vgClase="vg-ok"; vgIcono="✓"; vgTitulo="Remitente autenticado";
     vgTexto="Tu proveedor verificó que el dominio del remitente respalda este correo. Ojo: autenticado significa que ES quien dice ser, no que sea buena gente — un estafador puede enviar desde su propio dominio bien configurado.";
-  } else if (estados.dmarc && estados.dmarc!=="pass" || estados.spf==="fail" || estados.dkim==="fail"){
+  } else if (DMARC_MAL.includes(estados.dmarc) || estados.spf==="fail" || estados.dkim==="fail"){
     vgClase="vg-mal"; vgIcono="✕"; vgTitulo="Autenticación fallida: alta sospecha de suplantación";
     vgTexto="Alguna comprobación clave falló. El remitente visible probablemente NO envió este correo. No pulses enlaces ni respondas.";
+  } else if (estados.dmarc==="none"){
+    vgClase="vg-neutro"; vgIcono="!"; vgTitulo="El dominio del remitente no publica DMARC";
+    vgTexto="DMARC = none: el dominio del From no tiene política DMARC, así que nadie puede confirmar que el correo lo respalde. Es habitual y no es prueba de fraude, pero tampoco hay respaldo: extrema la cautela.";
   } else {
     vgClase="vg-neutro"; vgIcono="!"; vgTitulo="Autenticación incompleta";
     vgTexto="Faltan comprobaciones o quedaron en resultado neutro. No es prueba de fraude, pero tampoco hay respaldo: extrema la cautela.";
@@ -686,7 +693,8 @@ function analizar(){
   }
   if (estados.spf==="fail") bandera("rojo","✕","SPF falló: el servidor que envió el correo no tiene permiso del dominio del sobre.");
   if (estados.dkim==="fail") bandera("rojo","✕","DKIM falló: la firma no valida — el mensaje se alteró o la firma es falsa.");
-  if (estados.dmarc && estados.dmarc!=="pass") bandera("rojo","✕","DMARC no pasó: el dominio visible del From no respalda este correo.");
+  if (DMARC_MAL.includes(estados.dmarc)) bandera("rojo","✕","DMARC falló: el dominio visible del From no respalda este correo.");
+  else if (estados.dmarc && estados.dmarc!=="pass") bandera("ambar","!","DMARC = <code>"+escaparHTML(estados.dmarc)+"</code>: "+(estados.dmarc==="none" ? "el dominio del From no publica política DMARC. Sin respaldo, pero no es prueba de fraude." : "la comprobación no concluyó. Sin respaldo."));
   if (received.length && !zona.dominio) bandera("ambar","!","No se pudo identificar a tu proveedor: el <code>Received</code> de arriba no dice qué servidor recibió el correo. Sin ese ancla, ningún dato de las cabeceras se puede dar por verificado.");
   if (!auth.length) bandera("ambar","!","No hay cabecera <code>Authentication-Results</code> de tu proveedor"+(zona.dominio?" (<code>"+escaparHTML(zona.dominio)+"</code>)":"")+": no dejó veredicto, o las cabeceras están incompletas. Sin ella, esta app no puede evaluar la autenticación.");
   const sinTLS = received.some(r=>!r.tls);

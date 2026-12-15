@@ -283,3 +283,20 @@ test("ficha: el From recibido según Proton (X-Pm-Original-From) se muestra, sin
   const sin = analizarCompleto(sinCabecera(EJ, "X-Pm-Original-From"));
   assert.equal(sin.veredicto, analizarCompleto(EJ).veredicto);
 });
+
+// ---- #11: dmarc=none es ámbar, no rojo ----
+const CON_DMARC = r => BASE.map(l => l.startsWith("Authentication-Results") ? "Authentication-Results: mx.google.com; spf=pass smtp.mailfrom=paypal.com; dmarc=" + r + " header.from=paypal.com" : l)
+  .map(l => l.startsWith("Return-Path") ? "Return-Path: <bounce@paypal.com>" : l).join("\n");
+for (const [res, clase, banderaColor] of [["none", "vg-neutro", "b-ambar"], ["temperror", "vg-neutro", "b-ambar"],
+                                         ["fail", "vg-mal", "b-rojo"], ["permerror", "vg-mal", "b-rojo"]]) {
+  test("#11: dmarc=" + res + " → " + clase, () => {
+    const app = cargar("analizador-cabeceras.html");
+    app.ids.entrada = { value: CON_DMARC(res) };
+    app.analizar();
+    assert.equal(app.ids.veredictoGlobal.className, "veredicto-global " + clase);
+    assert.ok(app.ids.listaBanderas.hijos.some(h => h.className === "bandera " + banderaColor && h.innerHTML.includes("DMARC")));
+  });
+}
+test("#11: dmarc=none dice que el dominio no publica DMARC", () => {
+  assert.match(analizarCompleto(CON_DMARC("none")).textoVeredicto, /no publica DMARC/);
+});
