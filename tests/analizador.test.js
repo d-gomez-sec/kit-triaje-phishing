@@ -257,6 +257,9 @@ test("#12: tu proveedor dice arc=fail → la AAR no se usa", () => {
 // From SIN RESTAURAR (sintetizado del mensaje real): From visible = alias inverso, sin X-Pm-Original-From.
 // Es lo que vería un proveedor que escribe arc.chain pero NO restaura el From como Proton.
 // OJO: no es "SimpleLogin → Gmail": Gmail no escribe arc.chain, así que ahí #12 ni se intenta.
+// Y con el mensaje REAL (Proton) el cruce pasa por el From visible, que ya existía antes:
+// la rama de X-Simplelogin-Original-From solo la ejercita esta fixture sintetizada.
+// Ningún proveedor real conocido la alcanza hoy.
 const ALIAS_INV = "From: G2A.COM - no-reply at g2a.com <no-reply_at_g2a_com_abcdef@passinbox.com>";
 const FROM_SIN_RESTAURAR = t => sinCabecera(t, "X-Pm-Original-From").replace(/^From: .*$/m, ALIAS_INV);
 
@@ -268,11 +271,18 @@ test("#12 From sin restaurar = alias inverso, una X-Simplelogin-Original-From �
   assert.equal(f.veredicto, "veredicto-global vg-mal");
   assert.match(f.textoVeredicto, /El remitente original \(g2a\.com\) no se autenticó/);
 });
-test("#12 From sin restaurar con una X-Simplelogin-Original-From forjada además de la real → ambiguo, no se acepta", () => {
-  for (const forjada of ["X-Simplelogin-Original-From: G2A.COM <no-reply@g2a.com>", "X-Simplelogin-Original-From: PayPal <service@paypal.com>"]) {
-    const t = FROM_SIN_RESTAURAR(EJ).replace(/^(X-Simplelogin-Original-From:)/m, forjada + "\n$1");
-    assert.match(analizarCompleto(t).titulo, /veredicto de tu proveedor/, forjada);
-  }
+test("#12 From sin restaurar: dos X-Simplelogin-Original-From con el MISMO dominio → no es ambiguo, se acepta", () => {
+  const t = FROM_SIN_RESTAURAR(EJ).replace(/^(X-Simplelogin-Original-From:)/m, "X-Simplelogin-Original-From: G2A <otra@g2a.com>\n$1");
+  assert.match(analizarCompleto(t).titulo, /remitente original/);
+});
+test("#12 From sin restaurar: una X-Simplelogin-Original-From forjada con OTRO dominio → ambiguo, no se acepta", () => {
+  const t = FROM_SIN_RESTAURAR(EJ).replace(/^(X-Simplelogin-Original-From:)/m, "X-Simplelogin-Original-From: PayPal <service@paypal.com>\n$1");
+  const r = analizarCompleto(t);
+  assert.match(r.titulo, /veredicto de tu proveedor/);
+  const app = cargar("analizador-cabeceras.html");
+  app.ids.entrada = { value: t };
+  app.analizar();
+  assert.ok(app.ids.listaBanderas.hijos.some(h => h.innerHTML.includes("dominios distintos")));
 });
 test("#12: X-Simplelogin-Original-From no cuenta si el reenviador verificado no es SimpleLogin", () => {
   const t = FROM_SIN_RESTAURAR(EJ).replace("arc.chain=:simplelogin.co", "arc.chain=:duck.com");
@@ -303,7 +313,8 @@ test("tarjeta del From: muestra cómo llegó (X-Pm-Original-From), sin tocar el 
   const app = cargar("analizador-cabeceras.html");
   app.ids.entrada = { value: EJ };
   app.analizar();
-  assert.match(app.ids.fromRecibido.innerHTML, /Llegó como <b>no-reply_at_g2a_com_abcdef@passinbox\.com<\/b>.*declarado/);
+  assert.match(app.ids.fromRecibido.innerHTML, /Llegó como <b>no-reply_at_g2a_com_abcdef@passinbox\.com<\/b>, según la cabecera <code>X-Pm-Original-From<\/code> \(declarada/);
+  assert.doesNotMatch(app.ids.fromRecibido.innerHTML, /declarado por Proton/);
   assert.equal(app.ids.fromRecibido.style.display, "block");
   const sin = analizarCompleto(sinCabecera(EJ, "X-Pm-Original-From"));
   assert.equal(sin.veredicto, analizarCompleto(EJ).veredicto);
@@ -324,4 +335,50 @@ for (const [res, clase, banderaColor] of [["none", "vg-neutro", "b-ambar"], ["te
 }
 test("#11: dmarc=none dice que el dominio no publica DMARC", () => {
   assert.match(analizarCompleto(CON_DMARC("none")).textoVeredicto, /no publica DMARC/);
+});
+
+// ---- Pendientes de la ronda anterior ----
+test("X-Pm-Original-From se escapa al entrar en la tarjeta del From", () => {
+  // extraerDireccion() ya descarta < y >, así que una etiqueta no puede colarse;
+  // lo que prueba el escapado es que una entidad (&amp;) se muestra como texto.
+  const app = cargar("analizador-cabeceras.html");
+  app.ids.entrada = { value: EJ.replace(/^X-Pm-Original-From: .*$/m, "X-Pm-Original-From: <a&amp;b@evil.example>") };
+  app.analizar();
+  assert.match(app.ids.fromRecibido.innerHTML, /<b>a&amp;amp;b@evil\.example<\/b>/);
+  app.ids.entrada = { value: EJ.replace(/^X-Pm-Original-From: .*$/m, 'X-Pm-Original-From: <x"><img src=x onerror=alert(1)>@evil.example>') };
+  app.analizar();
+  assert.doesNotMatch(app.ids.fromRecibido.innerHTML, /<img/);
+});
+test("AAR sin DMARC (aarFrom indefinido): no se usa y no rompe", () => {
+  const sinDmarc = EJ.replace(/dmarc=pass \(p=quarantine dis=none\) header\.from=g2a\.com; /, "");
+  const r = analizarCompleto(sinDmarc);
+  assert.match(r.titulo, /veredicto de tu proveedor/);
+  assert.equal(r.veredicto, "veredicto-global vg-ok");   // el del proveedor: dmarc=pass de passinbox.com
+});
+
+// ---- Fixture real con la cadena completa: el corte de la zona tiene algo que cortar ----
+// Se añade el salto previo de SimpleLogin (G2A → SimpleLogin), que en el mensaje real
+// Proton no muestra. Sintetizado: by mail-107163.simplelogin.co, fuera del dominio del ancla.
+const EJ_TRES_SALTOS = EJ.replace(/^(Arc-Seal:)/m,
+  "Received: from mta.pm.mtasv.net (mta.pm.mtasv.net [104.245.209.1]) by mail-107163.simplelogin.co (Postfix) with ESMTPS id ABC; Wed, 10 Jun 2026 14:25:11 +0000 (UTC)\n" +
+  "Received: from g2a-app by mta.pm.mtasv.net; Wed, 10 Jun 2026 14:25:10 +0000 (UTC)\n$1");
+test("mensaje real con 3 saltos: solo el de Proton es zona de confianza; el veredicto no cambia", () => {
+  const app = cargar("analizador-cabeceras.html");
+  app.ids.entrada = { value: EJ_TRES_SALTOS };
+  app.analizar();
+  const saltos = app.ids.tiempo.hijos.filter(h => h.className.startsWith("salto"));
+  assert.equal(saltos.length, 3);
+  assert.equal(saltos.filter(h => h.className.includes("confianza")).length, 1);
+  assert.ok(saltos.find(h => h.className.includes("confianza")).innerHTML.includes("mailinosl104.protonmail.ch"));
+  assert.equal(analizarCompleto(EJ_TRES_SALTOS).veredicto, analizarCompleto(EJ).veredicto);
+});
+
+// ---- #11: sin ningún dmarc= en la AR del proveedor ----
+test("#11: sin dmarc= en la AR → ámbar «tu proveedor no evaluó DMARC» (distinto de none)", () => {
+  const sinDmarc = BASE.map(l => l.startsWith("Authentication-Results") ? "Authentication-Results: mx.google.com; spf=pass smtp.mailfrom=paypal.com" : l)
+    .map(l => l.startsWith("Return-Path") ? "Return-Path: <bounce@paypal.com>" : l).join("\n");
+  const r = analizarCompleto(sinDmarc);
+  assert.equal(r.veredicto, "veredicto-global vg-neutro");
+  assert.match(r.textoVeredicto, /Tu proveedor no evaluó DMARC/);
+  assert.doesNotMatch(analizarCompleto(CON_DMARC("none")).textoVeredicto, /no evaluó/);
 });

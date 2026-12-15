@@ -539,19 +539,24 @@ function analizar(){
       /* Dominios admisibles para el cruce:
          · el From visible (Proton lo restaura al original);
          · el original que declara SimpleLogin en X-Simplelogin-Original-From,
-           SOLO si el reenviador verificado es SimpleLogin y hay EXACTAMENTE UNA
-           cabecera así (si el remitente inyecta otra, hay dos: ambiguo, no se usa).
+           SOLO si el reenviador verificado es SimpleLogin (la única infraestructura
+           que escribe esa cabecera) y todas las que haya dicen el MISMO dominio
+           (si el remitente inyecta una distinta: ambiguo, no se usa ninguna).
+           No hace falta más: aunque fuera inyectada, solo puede hacer que la
+           etiqueta nombre el dominio que evaluó la AAR, nunca otro.
            Es lo que permite SimpleLogin → Gmail, donde el From visible es el alias inverso.
          X-Pm-Original-From NO entra: es el alias inverso, escrito por Proton. */
       const slOrig = todas(H, "x-simplelogin-original-from");
-      const declaradoSL = SIMPLELOGIN.includes(original.reenviador) && slOrig.length === 1
+      // Valores distintos (por dominio registrable): dos cabeceras iguales no son ambiguas.
+      const slDominios = [...new Set(slOrig.map(v => registrable(dominioDe(extraerDireccion(v))) || "?"))];
+      const declaradoSL = SIMPLELOGIN.includes(original.reenviador) && slDominios.length === 1 && slDominios[0] !== "?"
         ? dominioDe(extraerDireccion(slOrig[0])) : null;
       const admisibles = [fromDom, declaradoSL].filter(Boolean);
       if (!admisibles.some(d => registrable(d) === registrable(aarFrom))){
         motivoSinOriginal = "La cadena ARC de <code>"+escaparHTML(original.reenviador)+"</code> está verificada, pero su veredicto es sobre <code>"+escaparHTML(aarFrom)+
           "</code> y el remitente que ves es <code>"+escaparHTML(fromDom||"?")+"</code>"+
           (declaradoSL ? " (y el original declarado por SimpleLogin, <code>"+escaparHTML(declaradoSL)+"</code>)" : "")+
-          (slOrig.length > 1 ? ". Hay "+slOrig.length+" cabeceras <code>X-Simplelogin-Original-From</code>: ambiguo, no se usa ninguna" : "")+
+          (slDominios.length > 1 ? ". Hay <code>X-Simplelogin-Original-From</code> con dominios distintos ("+slDominios.map(escaparHTML).join(", ")+"): ambiguo, no se usa ninguna" : "")+
           ". No coinciden: se muestra el veredicto de tu proveedor.";
         original = null;
       } else {
@@ -580,9 +585,13 @@ function analizar(){
   });
 
   /* Veredicto global: DMARC manda.
-     Rojo solo si DMARC FALLA (fail, permerror). "none" significa que el dominio
-     no publica política DMARC: no hay respaldo, pero no es señal de fraude por
-     sí sola (#11). temperror y similares: ámbar. */
+     · fail → rojo.
+     · permerror → rojo POR DECISIÓN: el dominio publica un registro DMARC roto,
+       así que su política no se puede aplicar; se trata como fallo (conservador).
+     · none → ámbar: el dominio no publica política DMARC (#11).
+     · sin ningún dmarc= en la AR → ámbar, distinto de none: es TU PROVEEDOR
+       quien no evaluó DMARC, no el dominio quien no lo publica.
+     · temperror y otros → ámbar. */
   const DMARC_MAL = ["fail","permerror"];
   const vg = $("veredictoGlobal");
   let vgClase, vgIcono, vgTitulo, vgTexto;
@@ -606,6 +615,9 @@ function analizar(){
   } else if (DMARC_MAL.includes(estados.dmarc) || estados.spf==="fail" || estados.dkim==="fail"){
     vgClase="vg-mal"; vgIcono="✕"; vgTitulo="Autenticación fallida: alta sospecha de suplantación";
     vgTexto="Alguna comprobación clave falló. El remitente visible probablemente NO envió este correo. No pulses enlaces ni respondas.";
+  } else if (estados.dmarc===null && estados.spf!=="fail" && estados.dkim!=="fail"){
+    vgClase="vg-neutro"; vgIcono="!"; vgTitulo="Tu proveedor no evaluó DMARC";
+    vgTexto="Su veredicto no trae ningún resultado DMARC, así que nadie ha comprobado que el dominio del From respalde este correo. No es prueba de fraude, pero tampoco hay respaldo: extrema la cautela.";
   } else if (estados.dmarc==="none"){
     vgClase="vg-neutro"; vgIcono="!"; vgTitulo="El dominio del remitente no publica DMARC";
     vgTexto="DMARC = none: el dominio del From no tiene política DMARC, así que nadie puede confirmar que el correo lo respalde. Es habitual y no es prueba de fraude, pero tampoco hay respaldo: extrema la cautela.";
@@ -625,7 +637,7 @@ function analizar(){
   const fromRecibido = extraerDireccion(primera(H,"x-pm-original-from"));
   $("fromRecibido").style.display = fromRecibido ? "block" : "none";
   $("fromRecibido").innerHTML = fromRecibido
-    ? "Llegó como <b>"+escaparHTML(fromRecibido)+"</b>, antes de que Proton lo restaurara (declarado por Proton en <code>X-Pm-Original-From</code>)." : "";
+    ? "Llegó como <b>"+escaparHTML(fromRecibido)+"</b>, según la cabecera <code>X-Pm-Original-From</code> (declarada: con Proton indica el From antes de restaurarlo, pero cualquiera puede escribirla)." : "";
   $("rpDir").textContent = rpAddr || "(no encontrado)";
   $("rpDom").textContent = rpDom || "—";
   const franja = $("franjaRemitentes");
