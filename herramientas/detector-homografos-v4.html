@@ -306,11 +306,12 @@ const GANCHOS = [
   "app","web","info","net"
 ];
 
-/* Acortadores de URL conocidos: destino oculto en su servidor */
+/* MISMA LISTA en detector-homografos-v4.html y expansor-acortados.html
+   (tests/sufijos.test.js lo comprueba). */
 const ACORTADORES = new Set([
-  "bit.ly","tinyurl.com","t.co","goo.gl","is.gd","cutt.ly","rebrand.ly",
-  "ow.ly","buff.ly","s.id","shorturl.at","rb.gy","tiny.cc","lnkd.in",
-  "t.ly","v.gd","qr.ae","acortar.link","n9.cl","short.io","bl.ink"
+  "bit.ly","tinyurl.com","t.co","goo.gl","is.gd","cutt.ly","rebrand.ly","ow.ly","buff.ly",
+  "s.id","shorturl.at","rb.gy","tiny.cc","lnkd.in","t.ly","v.gd","qr.ae","short.io","bl.ink",
+  "acortar.link","n9.cl","soo.gd","zpr.io"
 ]);
 
 function esqueleto(label){

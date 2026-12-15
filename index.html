@@ -605,7 +605,7 @@
         <code>-I</code> — pide solo las <b>cabeceras</b> (petición HEAD), no el contenido. Menos ruido y menos exposición.<br>
         <code>-L</code> — <i>location</i>: sigue las redirecciones automáticamente, saltando de una a la siguiente.<br>
         <code>--max-redirs 10</code> — límite de saltos, para que un bucle malicioso de redirecciones infinitas no te deje colgado.<br>
-        <code>-A "Mozilla/5.0..."</code> — <i>agent</i>: le dice a curl que se presente ante el servidor como si fuera un navegador Firefox, en vez de anunciarse como "curl". Muchos servidores protegidos (Cloudflare y similares) rechazan las peticiones que dicen venir de curl con un <code>403 Prohibido</code> aunque el enlace funcione perfectamente en un navegador. Este disfraz evita esos falsos rechazos. No es infalible —algunas protecciones exigen más pruebas de ser humano—, pero resuelve la mayoría.<br>
+        <code>-A 'Mozilla/5.0...'</code> — <i>agent</i>: le dice a curl que se presente ante el servidor como si fuera un navegador Firefox, en vez de anunciarse como "curl". Muchos servidores protegidos (Cloudflare y similares) rechazan las peticiones que dicen venir de curl con un <code>403 Prohibido</code> aunque el enlace funcione perfectamente en un navegador. Este disfraz evita esos falsos rechazos. No es infalible —algunas protecciones exigen más pruebas de ser humano—, pero resuelve la mayoría.<br>
         Las <b>comillas simples</b> alrededor de la URL hacen que tu terminal no interprete nada de dentro: ni <code>&amp;</code>, ni <code>?</code>, ni <code>$</code>. Por eso, si la URL trae una comilla simple, se envía codificada como <code>%27</code>; el destino la recibe igual.<br><br>
         <b>Nota Windows:</b> usa <b>PowerShell</b> (la terminal por defecto en Windows 10/11) y escribe <code>curl.exe</code> (con el .exe), porque <code>curl</code> a secas es un alias de otra cosa. No uses <code>cmd</code>: ahí las comillas simples no protegen y variables como <code>%CD%</code> se sustituyen dentro de la URL.
       </div>
@@ -1523,10 +1523,13 @@ document.getElementById("btnLimpiar").addEventListener("click", ()=>{
 
 "use strict";
 
-/* Acortadores conocidos (misma lista base que el detector de URLs) */
-const ACORTADORES = new Set(["bit.ly","tinyurl.com","t.co","goo.gl","ow.ly","is.gd","buff.ly",
-  "cutt.ly","rebrand.ly","shorturl.at","rb.gy","t.ly","tiny.cc","lnkd.in","s.id","v.gd",
-  "qr.ae","soo.gd","short.io","bl.ink","zpr.io"]);
+/* MISMA LISTA en detector-homografos-v4.html y expansor-acortados.html
+   (tests/sufijos.test.js lo comprueba). */
+const ACORTADORES = new Set([
+  "bit.ly","tinyurl.com","t.co","goo.gl","is.gd","cutt.ly","rebrand.ly","ow.ly","buff.ly",
+  "s.id","shorturl.at","rb.gy","tiny.cc","lnkd.in","t.ly","v.gd","qr.ae","short.io","bl.ink",
+  "acortar.link","n9.cl","soo.gd","zpr.io"
+]);
 
 const CODIGOS = {
   301:["bg-azul","Redirección permanente"], 308:["bg-azul","Redirección permanente"],
@@ -1542,6 +1545,10 @@ function infoCodigo(c){
   if (c>=400) return ["bg-rojo","Error "+c];
   if (c>=300) return ["bg-ambar","Redirección "+c];
   return ["bg-gris","Código "+c];
+}
+/* Acortador: el host o su dominio registrable (preview.tinyurl.com cuenta como tinyurl.com) */
+function esAcortador(dom){
+  return !!dom && (ACORTADORES.has(dom) || ACORTADORES.has(registrable(dom)));
 }
 function dominioDeURL(u){
   try { return new URL(u).hostname.toLowerCase().replace(/^www\./,""); } catch(e){ return null; }
@@ -1668,11 +1675,15 @@ function analizar(){
     ? (/^https?:\/\//i.test(inputURL.value.trim()) ? inputURL.value.trim() : "https://"+inputURL.value.trim())
     : null;
   const urls = [urlInicial];
+  const relativas = [];   // Location relativa que no se pudo resolver por falta de base
   for (let i=0;i<bloques.length-1;i++){
     const loc = bloques[i].location;
     if (!loc){ urls.push(null); continue; }
-    try { urls.push(new URL(loc, urls[i] || "https://desconocido.invalido").href); }
-    catch(e){ urls.push(loc); }
+    // Sin URL anterior, una Location relativa NO se resuelve: inventar una base
+    // ("desconocido.invalido") mostraba un dominio que no existe como destino.
+    if (!urls[i] && !/^[a-z][a-z0-9+.\-]*:/i.test(loc)){ urls.push(null); relativas[i+1] = loc; continue; }
+    try { urls.push(new URL(loc, urls[i] || undefined).href); }
+    catch(e){ urls.push(null); relativas[i+1] = loc; }
   }
 
   const dominios = [];
@@ -1682,7 +1693,7 @@ function analizar(){
     if (dom) dominios.push(dom);
     const esUltimo = i === bloques.length-1;
     const [claseBadge, textoCodigo] = infoCodigo(b.codigo);
-    const esAcort = dom && ACORTADORES.has(dom);
+    const esAcort = esAcortador(dom);
 
     const div = document.createElement("div");
     let claseSalto = "salto";
@@ -1695,7 +1706,9 @@ function analizar(){
         "<span class='badge "+claseBadge+"'>"+b.codigo+" · "+textoCodigo+"</span>"+
         (esAcort ? "<span class='badge bg-violeta'>Acortador conocido</span>" : "")+
       "</div>"+
-      "<div class='url'>"+escaparHTML(url || "(URL de este salto no reconstruible — pon el enlace en el paso 1)")+"</div>"+
+      "<div class='url'>"+escaparHTML(url || (relativas[i]
+        ? "(relativa: "+relativas[i]+" — sin la URL del paso 1 no se puede saber a qué dominio va)"
+        : "(URL de este salto no reconstruible — pon el enlace en el paso 1)"))+"</div>"+
       ((b.server||b.tipo) ? "<div class='nota'>"+(b.server?"servidor: "+escaparHTML(b.server):"")+(b.server&&b.tipo?" · ":"")+(b.tipo?"contenido: "+escaparHTML(b.tipo):"")+"</div>" : "");
     cadena.appendChild(div);
 
@@ -1721,13 +1734,15 @@ function analizar(){
   if (nRedirs >= 3){
     bandera("ambar","!","Cadena larga: "+nRedirs+" redirecciones. Las campañas maliciosas encadenan saltos para despistar filtros y rotar destinos. Legítimo a veces (rastreadores de marketing hacen lo mismo), pero es señal de vigilancia.");
   }
-  const acortEnCadena = dominios.filter(d=>ACORTADORES.has(d));
+  const acortEnCadena = dominios.filter(esAcortador);
   if (acortEnCadena.length >= 2){
     bandera("rojo","✕","<b>Acortador dentro de acortador</b> ("+acortEnCadena.map(escaparHTML).join(" → ")+"). Casi nadie legítimo hace esto: es la técnica clásica para que el primer acortador no pueda inspeccionar ni bloquear el destino real.");
   }
-  const bajaHTTP = bloques.some((b,i)=>b.location && b.location.toLowerCase().startsWith("http://"));
-  if (bajaHTTP){
-    bandera("rojo","✕","Algún salto redirige a <code>http://</code> sin cifrar: lo que hagas en esa página viaja en claro. Los sitios serios no degradan a HTTP en 2026.");
+  // Sobre las URL ya RESUELTAS: así cuenta también una Location relativa con base
+  // http:// y una cadena que empieza ya en http:// (antes solo se miraba la Location literal).
+  const enClaro = urls.filter(Boolean).some(u => u.toLowerCase().startsWith("http://"));
+  if (enClaro){
+    bandera("rojo","✕","Algún salto va por <code>http://</code> sin cifrar: lo que hagas en esa página viaja en claro. Los sitios serios no usan HTTP sin cifrar en 2026.");
   }
   if (finalDom && /^\d{1,3}(\.\d{1,3}){3}$/.test(finalDom)){
     bandera("rojo","✕","El destino final es una <b>IP cruda</b>, sin dominio. Rarísimo en servicios legítimos, habitual en infraestructura desechable de ataque.");
@@ -1740,10 +1755,13 @@ function analizar(){
       " haya rechazado la petición por venir de <code>curl</code> en vez de un navegador de verdad. La misma página puede abrir sin problema en tu navegador. Para descartarlo, vuelve al paso 1: el comando ya incluye el disfraz <code>-A</code>, pero si algún servidor sigue devolviendo 403, es esta protección antibot, no el enlace. Fíjate en el dominio de destino y en si los parámetros parecen legítimos antes de dar nada por muerto.");
   } else if (final.codigo===405){
     const u = inputURL.value.trim();
-    const url = /^https?:\/\//i.test(u) ? u : "https://"+u;
-    bandera("ambar","!","La cadena termina en <b>405 · Método no admitido</b>: el servidor <b>rechaza las peticiones HEAD</b> (las de <code>-I</code>), no el enlace. Repite con este comando, que hace un GET pidiendo solo el primer byte y muestra las cabeceras:"+
-      "<span class='url-destino'>"+escaparHTML(comando405(url))+"</span>"+
-      "En PowerShell: <code>curl.exe</code> en vez de <code>curl</code> y <code>NUL</code> en vez de <code>/dev/null</code>.");
+    const url = u ? (/^https?:\/\//i.test(u) ? u : "https://"+u) : null;
+    bandera("ambar","!","La cadena termina en <b>405 · Método no admitido</b>: el servidor <b>rechaza las peticiones HEAD</b> (las de <code>-I</code>), no el enlace. "+
+      (url
+        ? "Repite con este comando, que hace un GET pidiendo solo el primer byte y muestra las cabeceras:"+
+          "<span class='url-destino'>"+escaparHTML(comando405(url))+"</span>"+
+          "En PowerShell: <code>curl.exe</code> en vez de <code>curl</code> y <code>NUL</code> en vez de <code>/dev/null</code>."
+        : "Escribe el enlace en el paso 1 y vuelve a analizar: así se genera el comando alternativo (un GET pidiendo solo el primer byte)."));
   } else if (final.codigo===404 || final.codigo===410){
     bandera("azul","i","La cadena muere en un <b>"+final.codigo+"</b> (no existe / retirado). En un dominio que reconozcas, lo más habitual es de lo más inocente: la página <b>caducó o se movió</b> — típico en enlaces cortos antiguos de campañas de marketing, sorteos o promociones ya terminadas. Solo si el dominio de destino ya parecía sospechoso cobra fuerza la otra lectura: que el acortador o el hosting hayan <b>desactivado el enlace por denuncias</b>, en cuyo caso llegarías tarde al fraude — la mejor noticia posible. Mira el dominio para saber en cuál de los dos casos estás.");
   } else if (final.codigo>=400){
@@ -1958,11 +1976,12 @@ const GANCHOS = [
   "app","web","info","net"
 ];
 
-/* Acortadores de URL conocidos: destino oculto en su servidor */
+/* MISMA LISTA en detector-homografos-v4.html y expansor-acortados.html
+   (tests/sufijos.test.js lo comprueba). */
 const ACORTADORES = new Set([
-  "bit.ly","tinyurl.com","t.co","goo.gl","is.gd","cutt.ly","rebrand.ly",
-  "ow.ly","buff.ly","s.id","shorturl.at","rb.gy","tiny.cc","lnkd.in",
-  "t.ly","v.gd","qr.ae","acortar.link","n9.cl","short.io","bl.ink"
+  "bit.ly","tinyurl.com","t.co","goo.gl","is.gd","cutt.ly","rebrand.ly","ow.ly","buff.ly",
+  "s.id","shorturl.at","rb.gy","tiny.cc","lnkd.in","t.ly","v.gd","qr.ae","short.io","bl.ink",
+  "acortar.link","n9.cl","soo.gd","zpr.io"
 ]);
 
 function esqueleto(label){

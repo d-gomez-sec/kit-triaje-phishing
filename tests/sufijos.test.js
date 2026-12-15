@@ -32,3 +32,9 @@ test("el detector USA la tabla: partirDominio respeta los sufijos de dos niveles
     assert.equal(p.principal, principal, host);
   }
 });
+
+test("la lista ACORTADORES es idéntica en el detector y en el expansor (A9)", () => {
+  const a = [...cargar("detector-homografos-v4.html").leer("ACORTADORES")].sort();
+  const b = [...cargar("expansor-acortados.html").leer("ACORTADORES")].sort();
+  assert.deepEqual(b, a);
+});

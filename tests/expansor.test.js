@@ -101,3 +101,36 @@ test("405 a HEAD: la página lo explica y su comando alternativo obtiene las cab
   assert.ok(b405 && b405.startsWith("bandera b-ambar"), "banderas: " + banderas.join(" | "));
   assert.ok(b405.includes(comando405(url).replace(/'/g, "&#39;")));
 });
+
+// ---- A7, A8, A10, A11 ----
+const salidaCurl = (...saltos) => saltos.map(([cod, loc]) =>
+  "HTTP/1.1 " + cod + " X\r\n" + (loc ? "Location: " + loc + "\r\n" : "") + "\r\n").join("");
+function analizarSalida(paso1, salida) {
+  const a = cargar("expansor-acortados.html");
+  a.ids.urlCorta.value = paso1;
+  a.ids.salida = { value: salida };
+  a.analizar();
+  return { cadena: a.ids.cadena.hijos.map(h => h.innerHTML).join(" | "),
+           banderas: a.ids.banderas.hijos.map(h => h.className + " " + h.innerHTML).join(" | ") };
+}
+test("A7: sin paso 1, una Location relativa no se inventa un dominio", () => {
+  const r = analizarSalida("", salidaCurl([301, "/destino"], [200]));
+  assert.doesNotMatch(r.cadena + r.banderas, /desconocido\.invalido/);
+  assert.match(r.cadena, /relativa: \/destino/);
+});
+test("A8: http:// sin cifrar se detecta en la URL resuelta (relativa sobre base http, o ya en el paso 1)", () => {
+  assert.match(analizarSalida("http://bit.ly/x", salidaCurl([301, "/y"], [200])).banderas, /http:\/\/<\/code> sin cifrar/);
+  assert.match(analizarSalida("https://bit.ly/x", salidaCurl([301, "http://e.example/"], [200])).banderas, /sin cifrar/);
+  assert.doesNotMatch(analizarSalida("https://bit.ly/x", salidaCurl([301, "https://e.example/"], [200])).banderas, /sin cifrar/);
+});
+test("A10: un subdominio de acortador cuenta como acortador (registrable ya no es código muerto)", () => {
+  const { esAcortador } = cargar("expansor-acortados.html");
+  assert.equal(esAcortador("preview.tinyurl.com"), true);
+  assert.equal(esAcortador("bit.ly"), true);
+  assert.equal(esAcortador("bitly.evil.com"), false);
+});
+test("A11: 405 sin paso 1 no ofrece un comando con 'https://' vacío", () => {
+  const r = analizarSalida("", salidaCurl([405]));
+  assert.doesNotMatch(r.banderas, /'https:\/\/'/);
+  assert.match(r.banderas, /Escribe el enlace en el paso 1/);
+});
