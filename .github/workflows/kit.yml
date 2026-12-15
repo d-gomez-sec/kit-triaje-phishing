@@ -17,7 +17,11 @@ jobs:
           node-version: 22
       # 1. Drift (lo más barato primero): el index.html subido debe ser el que genera el script
       - run: python3 construir_kit.py
-      - run: git diff --exit-code index.html
+      # Árbol limpio tras construir: ni index.html distinto ni archivos nuevos
+      # (git diff no ve los archivos sin seguimiento; git status --porcelain sí).
+      - run: |
+          git status --porcelain
+          test -z "$(git status --porcelain)"
       # 2. Tests del generador (Python) y de las herramientas (Node)
       - run: python3 -m unittest discover -s tests -p "test_*.py" -v
       # Dos informes: legible en el log (spec) y JUnit en un archivo que se
@@ -26,6 +30,12 @@ jobs:
           node --test --test-timeout=15000
           --test-reporter=spec --test-reporter-destination=stdout
           --test-reporter=junit --test-reporter-destination=resultados.xml
+      # node --test sale con 0 si no encuentra ningún archivo de test. El informe
+      # JUnit dice cuántos se ejecutaron: por debajo del mínimo, el job falla.
+      - run: |
+          n=$(grep -c "<testcase" resultados.xml)
+          echo "tests de Node ejecutados: $n"
+          test "$n" -ge 100
       - uses: actions/upload-artifact@v4
         if: always()
         with:
