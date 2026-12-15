@@ -255,6 +255,9 @@ test("#12: tu proveedor dice arc=fail → la AAR no se usa", () => {
   assert.match(analizarCompleto(AAR_FALLA.replace("arc=pass smtp.remote-ip", "arc=fail smtp.remote-ip")).titulo, /veredicto de tu proveedor/);
 });
 // From SIN RESTAURAR (sintetizado del mensaje real): From visible = alias inverso, sin X-Pm-Original-From.
+// X-Simplelogin-Original-From NO viene siempre: según un foro (no confirmado) es un ajuste de
+// SimpleLogin desactivado por defecto. Sin ella, esta fixture cae en la degradación (proveedor, ámbar),
+// que puede ser el caso MÁS frecuente, no un borde.
 // Es lo que vería un proveedor que escribe arc.chain pero NO restaura el From como Proton.
 // OJO: no es "SimpleLogin → Gmail": Gmail no escribe arc.chain, así que ahí #12 ni se intenta.
 // Y con el mensaje REAL (Proton) el cruce pasa por el From visible, que ya existía antes:
@@ -274,6 +277,16 @@ test("#12 From sin restaurar = alias inverso, una X-Simplelogin-Original-From �
 test("#12 From sin restaurar: dos X-Simplelogin-Original-From con el MISMO dominio → no es ambiguo, se acepta", () => {
   const t = FROM_SIN_RESTAURAR(EJ).replace(/^(X-Simplelogin-Original-From:)/m, "X-Simplelogin-Original-From: G2A <otra@g2a.com>\n$1");
   assert.match(analizarCompleto(t).titulo, /remitente original/);
+});
+test("#12 From sin restaurar: una X-Simplelogin-Original-From válida + una sin dominio (basura) → cuenta como distinta, no se acepta", () => {
+  for (const basura of ["X-Simplelogin-Original-From: <basura>", "X-Simplelogin-Original-From: ???"]) {
+    for (const delante of [true, false]) {   // la basura antes y después de la válida
+      const t = FROM_SIN_RESTAURAR(EJ).replace(/^(X-Simplelogin-Original-From: .*)$/m, delante ? basura + "\n$1" : "$1\n" + basura);
+      assert.match(analizarCompleto(t).titulo, /veredicto de tu proveedor/, basura + (delante ? " delante" : " detrás"));
+    }
+  }
+  const soloBasura = FROM_SIN_RESTAURAR(EJ).replace(/^X-Simplelogin-Original-From: .*$/m, "X-Simplelogin-Original-From: <basura>");
+  assert.match(analizarCompleto(soloBasura).titulo, /veredicto de tu proveedor/);
 });
 test("#12 From sin restaurar: una X-Simplelogin-Original-From forjada con OTRO dominio → ambiguo, no se acepta", () => {
   const t = FROM_SIN_RESTAURAR(EJ).replace(/^(X-Simplelogin-Original-From:)/m, "X-Simplelogin-Original-From: PayPal <service@paypal.com>\n$1");
@@ -309,6 +322,13 @@ test("#12 cruce: AAR sin DMARC → veredicto del proveedor", () => {
   app.analizar();
   assert.ok(app.ids.listaBanderas.hijos.some(h => h.innerHTML.includes("no dice sobre qué dominio")));
 });
+test("tarjeta del From: si X-Pm-Original-From coincide con el From visible, no se anuncia ninguna restauración", () => {
+  const app = cargar("analizador-cabeceras.html");
+  app.ids.entrada = { value: EJ.replace(/^X-Pm-Original-From: .*\n[ \t].*$/m, "X-Pm-Original-From: G2A.COM <no-reply@g2a.com>") };
+  app.analizar();
+  assert.equal(app.ids.fromRecibido.style.display, "none");
+  assert.equal(app.ids.fromRecibido.innerHTML, "");
+});
 test("tarjeta del From: muestra cómo llegó (X-Pm-Original-From), sin tocar el veredicto", () => {
   const app = cargar("analizador-cabeceras.html");
   app.ids.entrada = { value: EJ };
@@ -341,6 +361,9 @@ test("#11: dmarc=none dice que el dominio no publica DMARC", () => {
 test("X-Pm-Original-From se escapa al entrar en la tarjeta del From", () => {
   // extraerDireccion() ya descarta < y >, así que una etiqueta no puede colarse;
   // lo que prueba el escapado es que una entidad (&amp;) se muestra como texto.
+  // Se afirma sobre la cadena EXACTA que el código asigna a innerHTML: el DOM falso
+  // no la reinterpreta. (En un navegador también se distinguen: sin escapar, el
+  // texto mostrado sería "a&b"; escapado, "a&amp;b".)
   const app = cargar("analizador-cabeceras.html");
   app.ids.entrada = { value: EJ.replace(/^X-Pm-Original-From: .*$/m, "X-Pm-Original-From: <a&amp;b@evil.example>") };
   app.analizar();
@@ -358,9 +381,10 @@ test("AAR sin DMARC (aarFrom indefinido): no se usa y no rompe", () => {
 
 // ---- Fixture real con la cadena completa: el corte de la zona tiene algo que cortar ----
 // Se añade el salto previo de SimpleLogin (G2A → SimpleLogin), que en el mensaje real
-// Proton no muestra. Sintetizado: by mail-107163.simplelogin.co, fuera del dominio del ancla.
+// Proton no muestra. SINTÉTICO: los dos saltos añadidos son inventados, y su IP es de
+// 198.51.100.0/24 (TEST-NET-2, reservada para documentación). Solo la línea de Proton es real.
 const EJ_TRES_SALTOS = EJ.replace(/^(Arc-Seal:)/m,
-  "Received: from mta.pm.mtasv.net (mta.pm.mtasv.net [104.245.209.1]) by mail-107163.simplelogin.co (Postfix) with ESMTPS id ABC; Wed, 10 Jun 2026 14:25:11 +0000 (UTC)\n" +
+  "Received: from mta.pm.mtasv.net (mta.pm.mtasv.net [198.51.100.25]) by mail-107163.simplelogin.co (Postfix) with ESMTPS id ABC; Wed, 10 Jun 2026 14:25:11 +0000 (UTC)\n" +
   "Received: from g2a-app by mta.pm.mtasv.net; Wed, 10 Jun 2026 14:25:10 +0000 (UTC)\n$1");
 test("mensaje real con 3 saltos: solo el de Proton es zona de confianza; el veredicto no cambia", () => {
   const app = cargar("analizador-cabeceras.html");

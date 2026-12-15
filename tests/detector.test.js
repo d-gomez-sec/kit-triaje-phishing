@@ -127,3 +127,21 @@ test("homógrafos: аррӏе.com (y su punycode) se detecta como ataque homógr
 test("homógrafos: un IDN legítimo con tilde no llega a rojo", () => {
   for (const u of ["españa.es", "münchen.de", "café.com"]) assert.notEqual(detectar(u).clase, "veredicto peligro", u);
 });
+
+// ---- Forma de la tabla CONFUSABLES ----
+// Comprueba la FORMA, no la cobertura: no habría encontrado la palochka que faltaba
+// (eso exige comparar con confusables.txt de Unicode; ver limitaciones del README).
+test("CONFUSABLES: cada clave es un único carácter no ASCII que mapea a letras o dígitos ASCII; sin claves duplicadas en el código", () => {
+  const fs = require("node:fs");
+  const C = cargar("detector-homografos-v4.html").leer("CONFUSABLES");
+  for (const [k, v] of Object.entries(C)) {
+    assert.equal([...k].length, 1, "clave de más de un carácter: " + k);
+    assert.ok(k.codePointAt(0) > 127, "clave ASCII: " + k);
+    assert.match(v, /^[A-Za-z0-9]+$/, k + " → " + v);
+  }
+  // Un literal de objeto con una clave repetida no da error: la segunda pisa a la primera en silencio.
+  const src = fs.readFileSync(require("node:path").join(__dirname, "..", "herramientas", "detector-homografos-v4.html"), "utf8");
+  const bloque = src.slice(src.indexOf("const CONFUSABLES = {"), src.indexOf("};", src.indexOf("const CONFUSABLES = {")));
+  const claves = [...bloque.matchAll(/"(.)"\s*:/gu)].map(m => m[1]);
+  assert.equal(claves.length, Object.keys(C).length, "claves repetidas en el código");
+});

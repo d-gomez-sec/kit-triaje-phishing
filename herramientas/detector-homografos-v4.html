@@ -798,6 +798,8 @@ function analizar(){
      segundo aporta menos que el primero. Sublineal: el más grave cuenta entero,
      cada uno más suma 10, y el grupo no pasa de 80. El esqueleto y la mezcla de
      alfabetos describen la palabra, no el glifo: van aparte y no entran aquí. */
+  // Con el tope en 80, a partir de 5 caracteres todo puntúa igual (5 y 12 dan 80):
+  // a esas alturas el veredicto ya es "ataque homógrafo" y el número no aporta.
   const TOPE_CARACTERES = 80, EXTRA_CARACTER = 10;
   let acumulado = 0;
   for (const s of senales.filter(x => x.familia === "caracteres").sort((a, b) => b.puntos - a.puntos)){
