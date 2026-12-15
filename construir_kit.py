@@ -29,24 +29,38 @@ def trocear(txt):
     return style, body, script
 
 def partir_selectores(sel):
-    # Parte una lista de selectores por las comas de PRIMER nivel. Una coma dentro
-    # de :is(a, b), :not(.x, .y), :where(...) o de [atributo="a, b"] no separa.
-    partes, actual, prof, comilla = [], [], 0, None
+    # Parte una lista de selectores por las comas de PRIMER nivel. No separan:
+    #   - las comas dentro de :is(a, b), :not(.x, .y), :where(...) o [atr="a, b"];
+    #   - las comas entre comillas, dobles o simples, también con comillas
+    #     escapadas dentro ("uno \"dos\", tres");
+    #   - una coma escapada fuera de comillas: .foo\,bar es UNA clase, "foo,bar".
+    # Una barra invertida escapa siempre el carácter siguiente.
+    # Paréntesis, corchetes o comillas sin cerrar: ValueError. Un paso de
+    # construcción que falla en silencio es peor que uno que se para.
+    partes, actual, pila, comilla, escape = [], [], [], None, False
+    pares = {"(": ")", "[": "]"}
     for c in sel:
-        if comilla:
+        if escape:
+            escape = False
+        elif c == "\\":
+            escape = True
+        elif comilla:
             if c == comilla:
                 comilla = None
         elif c in "\"'":
             comilla = c
-        elif c in "([":
-            prof += 1
+        elif c in pares:
+            pila.append(pares[c])
         elif c in ")]":
-            prof = max(0, prof - 1)
-        elif c == "," and prof == 0:
+            if not pila or pila.pop() != c:
+                raise ValueError("selector desbalanceado (sobra %r): %r" % (c, sel))
+        elif c == "," and not pila:
             partes.append("".join(actual))
             actual = []
             continue
         actual.append(c)
+    if pila or comilla or escape:
+        raise ValueError("selector sin cerrar: %r" % sel)
     partes.append("".join(actual))
     return partes
 
@@ -261,9 +275,10 @@ PLANTILLA = u"""<!DOCTYPE html>
 </html>
 """
 
-def construir():
+def generar_documento():
+  """Devuelve el index.html completo como texto, sin escribir nada."""
   estilos, cuerpos, guiones, tarjetas = trocear_herramientas()
-  doc = PLANTILLA % {
+  return PLANTILLA % {
     "css_lanzador": CSS_LANZADOR,
     "estilos": "\n\n".join(estilos),
     "tarjetas": "\n".join(tarjetas),
@@ -271,6 +286,9 @@ def construir():
     "js_lanzador": JS_LANZADOR,
     "guiones": "\n".join("<script>\n%s\n</script>" % g for g in guiones),
   }
+
+def construir():
+  doc = generar_documento()
   destino = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
   with io.open(destino, "w", encoding="utf-8") as f:
     f.write(doc)

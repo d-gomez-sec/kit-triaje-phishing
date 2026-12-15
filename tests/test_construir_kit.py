@@ -27,9 +27,41 @@ class AmbitoSelector(unittest.TestCase):
     def test_lista_normal_sigue_igual(self):
         self.assertEqual(kit.ambito_selector(".a, .b > c", "#app0").strip(), "#app0 .a, #app0 .b > c")
 
+    def test_comillas_escapadas(self):
+        self.assertEqual(kit.ambito_selector('a[title="uno \\"dos\\", tres"], b', "#app0").strip(),
+                         '#app0 a[title="uno \\"dos\\", tres"], #app0 b')
+
+    def test_comillas_simples(self):
+        self.assertEqual(kit.ambito_selector("a[title='uno, dos'], b", "#app0").strip(),
+                         "#app0 a[title='uno, dos'], #app0 b")
+
+    def test_coma_escapada_fuera_de_comillas(self):
+        self.assertEqual(kit.ambito_selector(".foo\\,bar, b", "#app0").strip(), "#app0 .foo\\,bar, #app0 b")
+
+    def test_comentario_con_coma(self):
+        # El comentario se aparta antes de partir y se repone delante.
+        self.assertEqual(kit.ambito_selector("/* , */ a, b", "#app0"), "/* , */\n#app0 a, #app0 b")
+
+    def test_espacios_alrededor_de_la_coma(self):
+        self.assertEqual(kit.ambito_selector("a , b", "#app0").strip(), "#app0 a, #app0 b")
+
+    def test_desbalanceado_lanza_error(self):
+        for malo in [":is(.a, .b", "a]b, c", "a[title=\"x], b", ".a\\"]:
+            with self.assertRaises(ValueError, msg=malo):
+                kit.ambito_selector(malo, "#app0")
+
     def test_root_body_html_y_asterisco(self):
         self.assertEqual(kit.ambito_selector(":root, body, html", "#app0").strip(), "#app0, #app0, #app0")
         self.assertEqual(kit.ambito_selector("*", "#app0").strip(), "#app0, #app0 *")
+
+
+class ArtefactoCompleto(unittest.TestCase):
+    """El index.html versionado es, byte a byte, lo que genera construir_kit.py.
+    Se genera en memoria: el test no escribe en el árbol."""
+
+    def test_index_identico_al_generado(self):
+        with open(os.path.join(os.path.dirname(_ruta), "index.html"), encoding="utf-8") as f:
+            self.assertEqual(kit.generar_documento(), f.read())
 
 
 if __name__ == "__main__":

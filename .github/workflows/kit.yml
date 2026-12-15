@@ -5,6 +5,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Python ≥ 3.12: unittest sale con código 5 si no encuentra ningún test,
+      # así que un patrón roto tumba el job en vez de pasar en verde.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
