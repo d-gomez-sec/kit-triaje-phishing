@@ -12,3 +12,5 @@ Notas y huecos que no reabren nada (regla 2). Estado: **abierto** o **cerrado (p
 | BL-6 | fusión / arnés | abierto | `tests/cargar.js` no ejerce el renombrado de IDs de la fusión (ve `entrada`, no `app2-entrada`). Reproductor en el repo: `npm install --no-save jsdom@24 && node scripts/humo_jsdom.js index.html` (sale con 1 si algo falla; con el index anterior a 0030, falla). |
 | BL-7 | corpus | abierto | `detectados == enRojo == 939`: una cifra sobra, y una regresión que lleve todo a CRÍTICO pasaría. Contar también cuántos quedan por debajo de ALTO. (R2-5) |
 | BL-8 | CI | abierto | El mínimo de 100 testcases no detecta que se borre un archivo con menos de 38 tests. Alternativa: mínimo por archivo. |
+| BL-9 | tests | abierto | `LanzadorAcotado`: el regex del JS solo casa selectores entre comillas dobles; uno entre simples no se miraría. (R3-4) |
+| BL-10 | humo | abierto | `scripts/humo_jsdom.js` exige `vg-ok` en el ejemplo real, que depende del cruce ARC: si cambia por una razón legítima, falla sin explicar por qué. Alternativa: comprobar que el análisis termina y que el veredicto no está vacío. (R3-5) |

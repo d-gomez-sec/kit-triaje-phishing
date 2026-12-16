@@ -127,33 +127,67 @@ class LanzadorAcotado(unittest.TestCase):
         self.assertEqual(p.fuera, []); self.assertEqual(p.sin_destino, [])
 
 
+class MapaIds(HTMLParser):
+    """Anota cada id y cada referencia a un id (for, aria-*, href="#x") con el panel
+    (section.pane) que la contiene. Cada <section> apila: la de clase «pane» su id,
+    cualquier otra (las .panel internas) hereda el panel de su madre. Así un
+    </section> interno no saca del panel (R3-1)."""
+    def __init__(self):
+        super().__init__(); self.pila = []; self.ids = []; self.refs = []
+    def panel(self):
+        return self.pila[-1] if self.pila else None
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "section":
+            es_pane = "pane" in (a.get("class") or "").split()
+            self.pila.append(a.get("id") if es_pane else self.panel())
+        sec = self.panel()
+        if "id" in a:
+            self.ids.append((a["id"], sec))
+        for k in kit.ATRIBUTOS_REF:
+            for v in (a.get(k) or "").split():
+                self.refs.append((k, v, sec))
+        h = a.get("href") or ""
+        if h.startswith("#") and len(h) > 1:          # R3-2
+            self.refs.append(("href", h[1:], sec))
+    def handle_endtag(self, tag):
+        if tag == "section" and self.pila:
+            self.pila.pop()
+
+def mapa_ids(html):
+    p = MapaIds(); p.feed(html); return p
+
+def referencias_cruzadas(p):
+    donde = dict(p.ids)
+    return [(k, v, sec, donde.get(v)) for k, v, sec in p.refs if donde.get(v, "falta") != sec]
+
 class IdsUnicos(unittest.TestCase):
     """A2: en el documento fundido no hay IDs repetidos, y cada referencia a un ID
     (label for, aria-*, selector CSS #x) apunta a uno de SU herramienta."""
     @classmethod
     def setUpClass(cls):
-        class P(HTMLParser):
-            def __init__(self):
-                super().__init__(); self.pila = []; self.ids = []; self.refs = []
-            def handle_starttag(self, tag, attrs):
-                a = dict(attrs)
-                if tag == "section" and (a.get("class") or "").startswith("pane"):
-                    self.pila.append(a.get("id"))
-                sec = self.pila[-1] if self.pila else None
-                if "id" in a:
-                    self.ids.append((a["id"], sec))
-                for k in kit.ATRIBUTOS_REF:
-                    for v in (a.get(k) or "").split():
-                        self.refs.append((k, v, sec))
-            def handle_endtag(self, tag):
-                if tag == "section" and self.pila:
-                    self.pila.pop()
         cls.doc = kit.generar_documento()
-        cls.p = P(); cls.p.feed(cls.doc)
+        cls.p = mapa_ids(cls.doc)
 
     def test_sin_ids_repetidos(self):
         vistos = [i for i, _ in self.p.ids]
         self.assertEqual(sorted({i for i in vistos if vistos.count(i) > 1}), [])
+
+    def test_todo_id_de_herramienta_esta_en_su_panel(self):
+        # Fuera de un panel solo pueden estar los del lanzador (R3-1).
+        fuera = sorted(i for i, sec in self.p.ids if sec is None)
+        self.assertEqual(fuera, ["barra", "menu", "menu-rejilla", "pie", "tituloVista", "volver"])
+
+    def test_se_comprueban_las_referencias_de_todos_los_paneles(self):
+        # La referencia del detector que va en su segundo bloque también se atribuye a app2.
+        self.assertIn(("for", "app2-marcaNueva", "app2"), self.p.refs)
+
+    def test_fixture_seccion_anidada_y_referencia_cruzada(self):
+        html = ('<section class="pane" id="app0"><section class="panel"></section>'
+                '<label for="app1-x"></label><a href="#app1-x"></a></section>'
+                '<section class="pane" id="app1"><input id="app1-x"></section>')
+        cruzadas = referencias_cruzadas(mapa_ids(html))
+        self.assertEqual([(k, v, s) for k, v, s, _ in cruzadas], [("for", "app1-x", "app0"), ("href", "app1-x", "app0")])
 
     def test_las_referencias_apuntan_a_su_herramienta(self):
         donde = dict(self.p.ids)

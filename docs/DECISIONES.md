@@ -1,6 +1,6 @@
 # Decisiones
 
-Criterios vigentes. No se re-litigan (regla 1, carril de criterio); para cambiarlos se añade una entrada nueva con fecha y motivo.
+Criterios vigentes. No se re-litigan (regla 1, carril de criterio; regla 9); para cambiarlos se añade una entrada nueva con fecha y motivo.
 
 ## 15-12-2026 · Umbrales del detector (estado en el parche 0031)
 
