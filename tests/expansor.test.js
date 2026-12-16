@@ -97,7 +97,9 @@ test("405 a HEAD: la página lo explica y su comando alternativo obtiene las cab
   a.ids.salida = { value: salidaHead };
   a.analizar();
   const banderas = a.ids.banderas.hijos.map(h => h.className + " " + h.innerHTML);
-  const b405 = banderas.find(b => b.includes("405"));
+  // Se busca por el texto completo: con «405» a secas, un puerto efímero que lo
+  // contenga (40517, 34052…: el 0,56 % de las ejecuciones) hacía coincidir otra bandera.
+  const b405 = banderas.find(b => b.includes("405 · Método no admitido"));
   assert.ok(b405 && b405.startsWith("bandera b-ambar"), "banderas: " + banderas.join(" | "));
   assert.ok(b405.includes(comando405(url).replace(/'/g, "&#39;")));
 });
