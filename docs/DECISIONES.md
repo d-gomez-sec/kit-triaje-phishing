@@ -14,3 +14,7 @@ Criterios vigentes. No se re-litigan (regla 1, carril de criterio; regla 9); par
 ## 15-12-2026 · Publicación por lotes
 
 Diego publica en GitHub cuando se han juntado varios parches, no después de cada ronda.
+
+## 16-12-2026 · Publicación de v2.1.0 con BL-6 abierto
+
+La regla 14 pide un backlog sin A ni B para pasar a revisión a demanda. BL-6 (el renombrado de IDs de la fusión solo lo cubre el humo con jsdom, fuera de la CI) es B y sigue abierto. Se publica igualmente y la revisión del kit pasa a demanda. El paso de CI que ejecute el humo se abre como BL-11 y tiene que estar cerrado antes de empezar la siguiente herramienta.

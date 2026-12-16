@@ -14,6 +14,8 @@ Los parches se acumulan y Diego los publica juntos cuando lo decide, no tras cad
 
 ## Reglas
 
+0. **Todo nace en carril vivo** (añadida el 16-12-2026, antes de empezar la siguiente herramienta). Una herramienta o un módulo nuevo entra en el carril vivo y solo se congela por la regla 7 (saturación declarada por Diego). La única excepción es un volcado de tabla que se comprueba contra un fichero versionado (como la tabla de confundibles frente a `datos/confusables.txt`): nace congelado, porque su verdad está en el fichero y no en una opinión.
+   - *Ronda 0:* antes de escribir código hay una ronda de especificación (alcance, entradas realistas, qué es una salida incorrecta, matriz de tests con negativos), auditada con presupuesto. La ronda 0 no es el sitio para discutir el alcance: si una fila de la matriz cambia de resultado según la opinión, es criterio y va a `DECISIONES.md` con fecha, sin re-discutirse en la ronda 1.
 1. **Tres carriles.**
    - *Congelado:* zona de confianza, atribución de AR, `reenvioVerificado`, `aarDelReenviador`, cruce, `partir_selectores`, tabla de confundibles. Solo se revisa el diff; hay auditoría completa únicamente si alguien toca el núcleo y lo declara.
    - *Vivo:* fusión, arnés, CI, expansor, verificador, README. Se audita con presupuesto.
