@@ -48,3 +48,34 @@ jobs:
         with:
           name: resultados-tests
           path: resultados.xml
+
+  # 4. Publicación (BL-5). La web solo se publica al subir una etiqueta v*
+  # (por ejemplo v2.2.0) y solo si el trabajo «build» de esa misma ejecución
+  # ha terminado en verde: «needs» espera a build y no arranca si falló.
+  # Un push normal a main ejecuta los tests, pero NO publica nada.
+  # Requiere en Settings: Pages → Source = GitHub Actions, y en Environments →
+  # github-pages, una regla que permita las etiquetas v*.
+  publicar:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      # Se publica el repo entero, igual que hasta ahora con «Deploy from a
+      # branch», para que no cambie ninguna dirección (index.html y herramientas/).
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - id: despliegue
+        uses: actions/deploy-pages@v4
