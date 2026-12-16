@@ -36,6 +36,13 @@ jobs:
           n=$(grep -c "<testcase" resultados.xml)
           echo "tests de Node ejecutados: $n"
           test "$n" -ge 100
+      # 3. Humo en un DOM real (BL-11, cierra BL-6). El arnés de tests carga cada
+      # herramienta por separado y no ejecuta el document acotado ni el lanzador
+      # del kit fundido; scripts/humo_jsdom.js sí. Versión exacta de jsdom: sin
+      # lockfile, una 24.x nueva podría cambiar el resultado sin tocar el repo.
+      # --no-save: no crea package.json ni lockfile; node_modules/ está en .gitignore.
+      - run: npm install --no-save --no-audit --no-fund jsdom@24.1.3
+      - run: node scripts/humo_jsdom.js index.html
       - uses: actions/upload-artifact@v4
         if: always()
         with:
